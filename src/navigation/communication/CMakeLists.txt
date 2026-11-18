@@ -72,6 +72,9 @@ target_link_libraries(${PROJECT_NAME} ${PROJECT_NAME}_core )
 add_executable(basic_nav_serial src/basic_nav_serial.cpp)
 ament_target_dependencies(basic_nav_serial rclcpp geometry_msgs ros_interfaces)
 
+add_executable(ecat_nav_bridge src/ecat_nav_bridge.cpp)
+ament_target_dependencies(ecat_nav_bridge rclcpp geometry_msgs std_msgs)
+
 # If requested, add COM_DEBUG definition to targets so '#ifdef COM_DEBUG' blocks are enabled
 if(COM_DEBUG)
   message(STATUS "COM debug enabled: adding COM_DEBUG define to targets")
@@ -85,11 +88,11 @@ endif()
 
 # Mark executables and/or libraries for installation
 install(
-  TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_core basic_nav_serial
+  TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_core basic_nav_serial ecat_nav_bridge
   DESTINATION lib/${PROJECT_NAME}
 )
 install(
-  DIRECTORY launch
+  DIRECTORY launch config
   DESTINATION share/${PROJECT_NAME}
 )
 

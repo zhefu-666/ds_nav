@@ -6,6 +6,7 @@ if [[ "$mode" != mapping && "$mode" != navigation ]]; then
   echo 'Usage: bash scripts/real_robot.bash mapping|navigation'
   echo 'Environment: USE_RVIZ=false, NAV_PARAMS, NAV_MAP, GICP_CONFIG, FILTER_CONFIG'
   echo 'Sensor/LIO must already be running. Optional navigation: NAV_SERIAL=rmul_v1, NAV_SERIAL_PORT=/dev/ttyACM0'
+  echo 'EtherCAT navigation: NAV_SERIAL=ethercat NAV_ECAT_MAX_SPEED_MPS=0.0'
   exit 2
 fi
 workspace="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,13 +27,13 @@ case "${USE_RVIZ:-false}" in true|false) ;; *) echo 'USE_RVIZ must be true or fa
 serial_mode="${NAV_SERIAL:-off}"
 case "$serial_mode" in
   off) ;;
-  rmul_v1)
+  rmul_v1|ethercat)
     if [[ "$mode" != navigation ]]; then
-      echo 'NAV_SERIAL=rmul_v1 is only available in navigation mode.' >&2
+      echo 'The selected NAV_SERIAL backend is only available in navigation mode.' >&2
       exit 2
     fi
     ;;
-  *) echo 'NAV_SERIAL must be off or rmul_v1.' >&2; exit 2 ;;
+  *) echo 'NAV_SERIAL must be off, rmul_v1 or ethercat.' >&2; exit 2 ;;
 esac
 command -v tmux >/dev/null || { echo 'tmux is required.' >&2; exit 1; }
 # Resolve installed resources before starting any processes.
@@ -49,7 +50,7 @@ else
              nav2_velocity_smoother nav2_lifecycle_manager spatio_temporal_voxel_layer)
   resources+=(params/sentry1.yaml config/our.rviz)
 fi
-if [[ "$serial_mode" == rmul_v1 ]]; then
+if [[ "$serial_mode" != off ]]; then
   packages+=(communication)
 fi
 for package in "${packages[@]}"; do
@@ -72,6 +73,23 @@ if [[ "$serial_mode" == rmul_v1 ]]; then
     exit 1
   fi
 fi
+if [[ "$serial_mode" == ethercat ]]; then
+  comm_prefix="$(ros2 pkg prefix communication)"
+  ecat_profile="$comm_prefix/share/communication/config/fastdds_udp.xml"
+  if [[ ! -x "$comm_prefix/lib/communication/ecat_nav_bridge" || ! -r "$ecat_profile" ]]; then
+    echo 'Missing installed EtherCAT bridge or Fast DDS profile.' >&2
+    exit 1
+  fi
+  ecat_speed="${NAV_ECAT_MAX_SPEED_MPS:-0.0}"
+  if [[ ! "$ecat_speed" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    echo 'NAV_ECAT_MAX_SPEED_MPS must be a nonnegative decimal number.' >&2
+    exit 2
+  fi
+  if [[ "$ecat_speed" != *.* ]]; then ecat_speed+=".0"; fi
+  export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}"
+  export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+  export FASTRTPS_DEFAULT_PROFILES_FILE="$ecat_profile"
+fi
 session=ds_nav_real
 # One session for both modes prevents this entry from starting duplicate map TF publishers.
 if tmux has-session -t "$session" 2>/dev/null; then
@@ -84,9 +102,10 @@ if [[ "$nodes" == *slam_toolbox* || "$nodes" == *gicp_relocalization_node* || "$
   echo 'Existing mapping/localization nodes detected. Inspect and stop the old mode first.' >&2
   exit 1
 fi
-if [[ "$serial_mode" == rmul_v1 ]] &&
-   [[ "$nodes" == *communication_sentry* || "$nodes" == *basic_nav_serial* ]]; then
-  echo 'A chassis communication node is already running. Stop it before selecting RMUL V1.' >&2
+if [[ "$serial_mode" != off ]] &&
+   [[ "$nodes" == *communication_sentry* || "$nodes" == *basic_nav_serial* ||
+      "$nodes" == *ecat_nav_bridge* ]]; then
+  echo 'A chassis communication node is already running. Stop it before selecting a backend.' >&2
   exit 1
 fi
 if [[ "$nodes" != *livox_pointlio_container* ]]; then
@@ -134,6 +153,8 @@ else
   if [[ "$serial_mode" == rmul_v1 ]]; then
     start_window communication ros2 launch communication basic_nav_serial.launch.py \
       rmul_v1:=true "port:=${NAV_SERIAL_PORT:-/dev/ttyACM0}"
+  elif [[ "$serial_mode" == ethercat ]]; then
+    start_window communication ros2 run communication ecat_nav_bridge --ros-args -p "max_speed_mps:=$ecat_speed"
   fi
 fi
 echo "Started $mode. Inspect every window: tmux attach -t $session"
