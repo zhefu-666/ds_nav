@@ -134,6 +134,34 @@ def limit_velocity(previous, target, dt):
     return previous+np.clip(target-previous,-np.array([.15,.60,1.5])*dt,np.array([.15,.60,1.5])*dt)
 
 
+def stopping_envelope(points, y, center_y, lateral_velocity, yaw_rate):
+    """Limit propulsion by both sides of the wheel-slip stopping envelope."""
+    hull = points[ConvexHull(points[:, :2]).vertices, :2]
+    elapsed = np.arange(1, 21, dtype=float)[:, None] * .05
+    # Encoder stop does not imply base stop. The measured lateral tail lasted
+    # nearly a second, whereas most measured yaw change was in the first .3 s.
+    angle = yaw_rate * np.minimum(elapsed, .3)
+    sweep = y + lateral_velocity * elapsed + (
+        np.cos(angle) * hull[:, 1] + np.sin(angle) * hull[:, 0])
+    left_limit = center_y - .4 + .008
+    right_limit = center_y + .4 - .008
+    left_edge, right_edge = sweep.min(axis=1), sweep.max(axis=1)
+    available = np.minimum(left_edge - left_limit, right_limit - right_edge)
+    # Beyond the soft buffer, compare to the current footprint, as in
+    # constrained_control. Allow recovery toward the lane after coming to rest.
+    left_limit = min(left_limit, y + hull[:, 1].min())
+    right_limit = max(right_limit, y + hull[:, 1].max())
+    coast_unsafe = bool(left_edge.min() < left_limit - 1e-7 or
+                        right_edge.max() > right_limit + 1e-7)
+    # Reserve 0.25 of the forward speed in both lateral directions.
+    forward_limit = max(0., float(np.min(available / (.25 * elapsed[:, 0]))))
+    return forward_limit, coast_unsafe
+
+def stopping_forward_limit(points, y, center_y, lateral_velocity, yaw_rate):
+    return stopping_envelope(points, y, center_y, lateral_velocity, yaw_rate)[0]
+
+
+
 def constrained_control(points, y, center_y, velocity, omega, previous, nominal, dt=.05):
     """Coupled 0.3s body sweep; no geometry shrinking or world-truth input.
 
@@ -497,6 +525,14 @@ class Passage(rclpy.node.Node):
                 else:
                     self.gravity_samples.clear()
         self.imu_history.append((stamp, w))
+        acceleration_history = getattr(self, 'acceleration_history', None)
+        if acceleration_history is not None:
+            acceleration = np.array([msg.linear_acceleration.x, msg.linear_acceleration.y,
+                                     msg.linear_acceleration.z])
+            if np.all(np.isfinite(acceleration)):
+                acceleration_history.append((stamp, acceleration))
+            while acceleration_history and stamp - acceleration_history[0][0] > .06:
+                acceleration_history.popleft()
         while self.imu_history and stamp - self.imu_history[0][0] > 1.5:
             self.imu_history.popleft()
 
@@ -710,7 +746,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tunnel', choices=['west', 'east'], required=True)
     parser.add_argument('--passes', type=int, default=5)
-    parser.add_argument('--speed', type=float, default=.08)
+    parser.add_argument('--speed', type=float, default=.04)
     parser.add_argument('--clearance', type=float, default=.2495,
                         help='may only reduce the audited clearance, e.g. .235 negative test')
     parser.add_argument('--out', type=Path, required=True)
@@ -736,6 +772,7 @@ def main():
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     wall_side = -1 if args.tunnel == 'west' else 1
     node = Passage(cy + wall_side*.4, wall_side)
+    node.acceleration_history = deque()
     stopping = False
     def stop(*_args):
         nonlocal stopping
@@ -768,7 +805,8 @@ def main():
             raise ValueError('must_start_at_portal_staging_pose')
         target = cx + 1.7 if position[0] < cx else cx - 1.7
         for number in range(args.passes):
-            deadline = time.monotonic() + 600
+            deadline = time.monotonic() + 2850
+            reserve_for_steering = args.tunnel == 'east' and target < cx
             aligned = False
             settled_at = None
             previous = None
@@ -778,7 +816,6 @@ def main():
             ramp_start=np.zeros(3)
             ramp_target=np.zeros(3)
             brake_until=-math.inf
-            wf = 0.
             while not stopping and time.monotonic() < deadline:
                 rclpy.spin_once(node, timeout_sec=.02)
                 if node.contacts:
@@ -794,24 +831,32 @@ def main():
                 try:
                     position, rotation, stamp = node.pose()
                 except ValueError as exc:
-                    if str(exc) not in ('side_wall_not_fresh', 'stationary_gravity_initialization_or_gyro_not_ready', 'end_wall_not_observable', 'end_wall_not_fresh', 'longitudinal_bridge_exhausted', 'longitudinal_reacquisition_pending'):
+                    reason = str(exc)
+                    if reason not in (
+                        'side_wall_not_fresh', 'stationary_gravity_initialization_or_gyro_not_ready',
+                        'gyro_history_not_fresh_or_not_bracketed', 'gyro_history_gap',
+                        'end_wall_not_observable', 'end_wall_not_fresh',
+                        'longitudinal_bridge_exhausted', 'longitudinal_reacquisition_pending',
+                    ):
                         raise
-                    # A dropped scan stops motion; only recomputed controls may
-                    # resume after fresh wall data and a new lane alignment.
+                    # Missing pose inputs stop motion. Recompute the pose and
+                    # recheck alignment before restoring forward motion.
                     node.publish()
-                    if str(exc)!=last_hold:
-                        hold=dict(stamp=stamp,reason=str(exc),longitudinal=getattr(node,'x_diagnostics',None))
+                    if reason!=last_hold:
+                        hold=dict(stamp=stamp,reason=reason,longitudinal=getattr(node,'x_diagnostics',None))
+                        if reason.startswith('gyro_history') and node.imu_history:
+                            hold['gyro_interval'] = [node.imu_history[0][0], node.imu_history[-1][0]]
                         if node.raw_scan is not None and len(holds)<20:
                             snapshot=args.out.with_name(args.out.stem+'.hold_%03d.npz'%len(holds))
                             np.savez_compressed(snapshot,stamp=node.raw_scan[0],points=node.raw_scan[1])
                             hold['scan_snapshot']=str(snapshot)
                         holds.append(hold)
-                    last_hold=str(exc)
+                    last_hold=reason
                     # A zero-command longitudinal confirmation does not revoke
                     # an already measured lane alignment. Wall/gyro loss and
                     # bridge exhaustion still require fresh alignment; a brake
                     # below also clears it independently.
-                    if str(exc)!='longitudinal_reacquisition_pending':
+                    if reason!='longitudinal_reacquisition_pending':
                         aligned=False
                     last_control, last_command = stamp, Twist()
                     last_active = False
@@ -838,19 +883,40 @@ def main():
                 yaw = math.atan2(rotation.as_matrix()[1, 0], rotation.as_matrix()[0, 0])
                 dx, dy, err = target - position[0], lane - position[1], math.remainder(-yaw, 2 * math.pi)
                 dt=.05 if previous is None else max(.001,stamp-previous[0])
-                if previous is not None and stamp > previous[0]:
-                    wf = .4*wf + .6*node.imu_history[-1][1][2]
                 previous = stamp, position[:2].copy(), yaw
                 # Align before motion, then keep continuous lateral feedback.
                 # Repeated axis stops excite low-speed roller stick-slip; the
                 # full-envelope and contact guards above remain unconditional.
                 if not aligned and side > .018 and abs(dy) < .005 and abs(err) < .01:
                     aligned = True
-                vx = max(-args.speed, min(args.speed, 1.2 * dx)) if aligned else 0.
-                # Gains match the recorded local response (y a=.98,b=.30;
-                # yaw a=.76,b=.49 per 50ms), with stronger lateral damping.
-                vy = max(-.08, min(.08, 4.7 * dy - 1.45 * node.wall_velocity))
-                w = max(-.25, min(.25, 4.4 * err - .8 * wf))
+                omega = node.imu_history[-1][1][2]
+                velocity = node.wall_velocity
+                if (abs(velocity) < .0002 and abs(omega) < .0003 and
+                        not last_command.linear.x and not last_command.linear.y and
+                        not last_command.angular.z):
+                    velocity = omega = 0.
+                forward_limit, coast_unsafe = stopping_envelope(
+                    points, position[1], cy, velocity, omega)
+                recent = [a for t, a in node.acceleration_history if 0 <= stamp-t <= .05]
+                if len(recent) >= 4 and in_corridor:
+                    lateral_accel = float(rotation.apply(np.mean(recent, axis=0))[1])
+                    # The IMU registers slip before the filtered LiDAR velocity.
+                    # Keep the more restrictive envelope from the two estimates.
+                    forecast_y = velocity + .05 * float(np.clip(lateral_accel, -.4, .4))
+                    extra_limit, extra_unsafe = stopping_envelope(
+                        points, position[1], cy, forecast_y, omega)
+                    forward_limit = min(forward_limit, extra_limit)
+                    coast_unsafe |= extra_unsafe
+                drive_budget = forward_limit
+                forward_limit = min(args.speed, forward_limit)
+                vx = max(-forward_limit, min(forward_limit, 1.2 * dx)) if aligned else 0.
+                # Recent roller fits showed weak delayed lateral authority.
+                # Dampen measured lateral motion before building up propulsion.
+                vy = max(-.045, min(.045, 1.4 * dy - 2.6 * node.wall_velocity))
+                # The measured yaw response lags the nominal 50 ms model.
+                # Use the fresh gyro directly and reduce heading drive before
+                # momentum reaches the unchanged six-step brake boundary.
+                w = max(-.15, min(.15, 2.2 * err - 1.5 * omega))
                 command = Twist()
                 command.linear.x = math.cos(yaw) * vx + math.sin(yaw) * vy
                 command.linear.y = -math.sin(yaw) * vx + math.cos(yaw) * vy
@@ -866,8 +932,8 @@ def main():
                 if not brake_active:
                     previous_control=np.array([math.sin(yaw)*prior[0]+math.cos(yaw)*prior[1],prior[2]])
                     nominal=np.array([math.sin(yaw)*limited[0]+math.cos(yaw)*limited[1],limited[2]])
-                    safe=constrained_control(points,position[1],cy,node.wall_velocity,
-                                             node.imu_history[-1][1][2],previous_control,nominal)
+                    safe = None if (in_corridor and coast_unsafe) else constrained_control(
+                        points, position[1], cy, velocity, omega, previous_control, nominal)
                     if safe is None:
                         brake_until=stamp+.3
                         brake_active=True
@@ -875,6 +941,15 @@ def main():
                         safety_brakes.append(dict(stamp=stamp,side_margin_m=side,xy=position[:2].tolist()))
                     else:
                         world_x=math.cos(yaw)*limited[0]-math.sin(yaw)*limited[1]
+                        if reserve_for_steering:
+                            # Mixed commands on the east return released lateral slip.
+                            # Account for both inputs during the interpolation interval.
+                            sway = max(abs(previous_control[0]), abs(safe[0]))
+                            turn = max(abs(previous_control[1]), abs(safe[1]))
+                            excess_sway = max(0., sway - .005)
+                            excess_turn = max(0., turn - .035)
+                            coupled_limit = max(0., drive_budget - 1.20 * excess_sway - .48 * excess_turn)
+                            world_x = float(np.clip(world_x, -coupled_limit, coupled_limit))
                         command.linear.x=float(math.cos(yaw)*world_x+math.sin(yaw)*safe[0])
                         command.linear.y=float(-math.sin(yaw)*world_x+math.cos(yaw)*safe[0])
                         command.angular.z=float(safe[1])

@@ -98,11 +98,13 @@ def triangle_bounds_tree(triangles):
 
 
 class CadSelfFilter:
-    def __init__(self, resource_dir, tolerance=.001, geometry="visual_surface"):
+    def __init__(self, resource_dir, tolerance=.001, geometry="visual_surface", backend="cpu"):
         if tolerance <= 0 or tolerance > .005:
             raise ValueError('surface tolerance must be (0,.005] metres')
         if geometry not in ('visual_surface', 'hull_surface'):
             raise ValueError('unsupported self-filter geometry')
+        if backend not in ('cpu', 'cuda') or backend == 'cuda' and geometry != 'visual_surface':
+            raise ValueError('unsupported self-filter backend for the selected geometry')
         self.geometry=geometry
         self.tolerance=tolerance
         share=Path(resource_dir)
@@ -182,6 +184,11 @@ class CadSelfFilter:
                             cKDTree(triangles[ids].mean(1))))
 
 
+        self.cuda_meshes = None
+        if backend == 'cuda':
+            from cad_cuda import CudaVoxelMeshes
+            self.cuda_meshes = CudaVoxelMeshes(self)
+
     def poses(self, positions):
         if not self.required <= positions.keys():raise ValueError('missing_measured_joints')
         poses={'base_link':np.eye(4)}
@@ -196,6 +203,13 @@ class CadSelfFilter:
         return poses
 
     def classify(self, xyz, positions, ray_ids=None):
+        cuda_meshes = getattr(self, 'cuda_meshes', None)
+        if cuda_meshes is not None:
+            if ray_ids is not None:
+                ray_ids = np.asarray(ray_ids, dtype=np.int64)
+                if ray_ids.shape != (len(xyz),) or np.any(ray_ids < 0):
+                    raise ValueError('invalid_original_ray_slots')
+            return cuda_meshes.classify(self, xyz, positions)
         poses=self.poses(positions);sensor_pose=poses['yaw1']@self.sensor
         hits=np.zeros(len(xyz),dtype=bool);counts={}
         if getattr(self, 'geometry', 'hull_surface') == 'visual_surface':

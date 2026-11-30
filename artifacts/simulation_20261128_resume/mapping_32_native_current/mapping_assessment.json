@@ -1,0 +1,99 @@
+{
+  "passed": true,
+  "evaluation_only": true,
+  "truth_used_for_control": false,
+  "interval_ns": [
+    16477000000,
+    63621999999
+  ],
+  "streams": {
+    "truth": {
+      "passed": true,
+      "reasons": [],
+      "samples": 2300,
+      "maximum_gap_ns": 21000001,
+      "allowed_gap_ns": 150000000
+    },
+    "contact_status": {
+      "passed": true,
+      "reasons": [],
+      "samples": 933,
+      "maximum_gap_ns": 51000000,
+      "allowed_gap_ns": 150000000
+    },
+    "command": {
+      "passed": true,
+      "reasons": [],
+      "samples": 9491,
+      "maximum_gap_ns": 8000000,
+      "allowed_gap_ns": 150000000
+    }
+  },
+  "reasons": [],
+  "scope": "four mapping goals, structural map save, full evidence and clean exit; not reload or world-map accuracy",
+  "mapping_alignment": {
+    "type": "fixed_first_synchronized_pose_SE3",
+    "stamp_ns": 16574999999,
+    "transform_world_from_local": {
+      "position": [
+        -4.945745315410341,
+        -0.16460164954290685,
+        0.2765386520992137
+      ],
+      "orientation": [
+        -0.00038352037681754796,
+        -2.954404034603069e-05,
+        -0.00014256879273109963,
+        0.9999999158567013
+      ]
+    },
+    "evaluation_only": true,
+    "per_frame_alignment": false
+  },
+  "endpoints": [
+    {
+      "target_local": [
+        0.5,
+        0.0,
+        0.0
+      ],
+      "sim_end_ns": 41714000000,
+      "xy_error_m": 0.018279843726295004,
+      "yaw_error_rad": 0.025171743604268694,
+      "passed": true
+    },
+    {
+      "target_local": [
+        0.5,
+        -0.6,
+        0.0
+      ],
+      "sim_end_ns": 46002000000,
+      "xy_error_m": 0.01877983568297323,
+      "yaw_error_rad": 0.03074823543663355,
+      "passed": true
+    },
+    {
+      "target_local": [
+        0.0,
+        -0.6,
+        0.0
+      ],
+      "sim_end_ns": 49406000000,
+      "xy_error_m": 0.022532108254563952,
+      "yaw_error_rad": 0.0037916595165134763,
+      "passed": true
+    },
+    {
+      "target_local": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sim_end_ns": 53312000000,
+      "xy_error_m": 0.011662324674638192,
+      "yaw_error_rad": 0.014460784322490467,
+      "passed": true
+    }
+  ]
+}

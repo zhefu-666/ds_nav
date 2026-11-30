@@ -169,6 +169,22 @@ def test_west_boundary_rejects_parallel_tunnel_panel_inside_its_surveyed_span():
     with pytest.raises(ValueError):fit_portal_wall(panel,4.36,5.,-4.2)
 
 
+def test_sparse_departure_boundary_uses_vertically_paired_returns():
+    import numpy as np
+    from sim_tunnel_mission import fit_portal_wall
+    x = np.linspace(1.90, 2.43, 8)
+    top = np.column_stack([x, np.full(8, 1.67), np.full(8, .32)])
+    bottom = np.column_stack([x[:6], np.full(6, 1.67), np.full(6, .23)])
+    panel = bottom.copy()
+    panel[:, 1] -= .14
+    measured, _, _, count, wall = fit_portal_wall(
+        np.concatenate([top, bottom, panel]), 3.33, 5., -4.2)
+    assert (wall, count) == (5., 14)
+    assert measured == pytest.approx(3.33)
+    with pytest.raises(ValueError):
+        fit_portal_wall(np.concatenate([top, panel]), 3.33, 5., -4.2)
+
+
 def test_nav_readiness_retries_a_lost_service_reply_without_faking_active():
     from types import SimpleNamespace as S
     from unittest.mock import Mock,patch

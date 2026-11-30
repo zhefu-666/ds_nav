@@ -1,0 +1,18 @@
+{
+  "scripts/sim_tunnel_mission.py": "95acd0ff094ca77b314bac791a5e4d7b24c46c898c94d78fb133d12fd84887e7",
+  "scripts/sim_tunnel_passage.py": "a2a4af190071e897eb7c5885378ba91a330c9c5ae9f173b956326c463c92cea1",
+  "scripts/sim_nav_trial.py": "32222038e3da530aa6cdda040686fd5dfc536d89b5ce405c7ea8c04e4d6911e1",
+  "scripts/sim_trajectory_recorder.py": "18fdf1a43b5cdfdf624cfd29dc1461c257d3fe16db03a01470946037e43caaed",
+  "src/navigation/minco_controller/src/minco_mpc_controller.cpp": "fc6ea1a4ae7214da90792cec463d9fb21a0936ccfea9fc0b8ba59461559daa4e",
+  "install/minco_controller/lib/libminco_controller.so": "403e0708312ff4671800cd555ca81e9439f69d4551ac42b527dbd81a25ed1cb8",
+  "src/simulation_integration/huananhu_sim_bringup/config/navigation_sim.yaml": "9a3cb0042b0cd6e8d189ff53fe295ca5fa1c7c331f6d972e58a54db3d69dd5f1",
+  "src/simulation_integration/huananhu_sim_bringup/launch/simulation.launch.py": "7095612cebcf90077844760a139ea0d37424225cf922a3f8b20b4c63a3972cd1",
+  "artifacts/simulation_20261128_resume/run_fixture_production_shutdown.py": "98e2ddfe76e9dd2c715aaba15c51d53b72cd4e165e856aaefe60188ec47120c4",
+  "scripts/sim_supervisor.py": "2b3c692eeccc1ac6a16cfabd60dc420e23798e248c69dcd02d8dadb89dceb3cc",
+  "scripts/huananhu_sim.bash": "eb83c7104acf405511c01d77d65f5b5e9df1a61195122c9eb5aacc7c7c2296a7",
+  "src/simulation_integration/huananhu_sim_bringup/launch/spawn_robot.launch.py": "d1c0ebdf8fe3fbb8ef9cf947095f6dd170817301a7dbfcd51af64e75ea571b70",
+  "src/simulation_integration/huananhu_sim_bringup/launch/navigation.launch.py": "cf82b8db4f01e9b073336f64191eb33953a25dd219a03b9d568622284598f124",
+  "src/simulation_integration/huananhu_sim_bridge/scripts/cad_self_filter.py": "44d679d42d9b1d4867f087a19e2ad5654cc57e12d0e5e6f38cec55d4612065b6",
+  "src/simulation_integration/huananhu_sim_bridge/scripts/cad_cuda.py": "773982428adc65ee8741875bf0c2bb27d8341a2201e74752cbb42af8cb143410",
+  "src/simulation_integration/huananhu_sim_bridge/scripts/sim_lidar_to_livox.py": "4064be93455288fb2e7c6a90d4542a0b5010334fc8818e9b9dfd44df075c7c10"
+}

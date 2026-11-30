@@ -74,7 +74,17 @@ def fit_portal_wall(points, seed_y, outer_wall_y, seed_x):
             # visible across the tunnel span. Base floor is .08m; >.26m
             # relative height excludes that panel and the low roof returns.
             high_boundary=(x>-5.)&(points[:,2]>.26)
-            visible &= full_height|high_boundary
+            # At the outer staging pose the height-only returns can be
+            # sparse. An independent low beam may support the same boundary
+            # when it agrees with a high beam in both horizontal coordinates.
+            high_points = points[visible & high_boundary, :2]
+            low_indices = np.flatnonzero(visible & ~full_height & ~high_boundary & (x>-5.))
+            paired = np.zeros(len(points), dtype=bool)
+            if len(high_points) and len(low_indices):
+                delta = np.abs(points[low_indices, None, :2] - high_points[None, :, :])
+                paired[low_indices] = np.any((delta[:, :, 0] < .020) &
+                                            (delta[:, :, 1] < .006), axis=1)
+            visible &= full_height|high_boundary|paired
         try:
             slope,intercept,count=fit_wall(points[visible,:2])
         except ValueError:
@@ -189,8 +199,8 @@ def transfer(tunnel,target,out,stopping):
     try:
         # This is a wall-time execution cap, not a motion/acceptance tolerance.
         # Slow headless simulation must still finish the unchanged measured
-        # 10mm alignment and .75 simulated-second rest window. Match passage's
-        # bounded 600s cap; stale sensors and cancellation still stop immediately.
+        # 10mm alignment and .75 simulated-second rest window. Stale sensors
+        # and cancellation still stop immediately during the transfer.
         while not stopping() and time.monotonic()-begin<600:
             rclpy.spin_once(node,timeout_sec=.01)
             if node.contacts:raise ValueError('body_contact_stop')
@@ -469,7 +479,7 @@ def main():
             for label,target in [('entrance',selected['entrance'])]:
                 if not transfer(selected['tunnel'],target,args.out/(label+'.json'),stopping):raise ValueError(label+'_failed')
                 result['stages'].append({'stage':label,'completed':True})
-            run('passage',['scripts/sim_tunnel_passage.py','--tunnel',selected['tunnel'],'--passes',str(args.passes),'--speed','.12','--out',str(args.out/'passage.json')])
+            run('passage',['scripts/sim_tunnel_passage.py','--tunnel',selected['tunnel'],'--passes',str(args.passes),'--speed','.04','--out',str(args.out/'passage.json')])
             if not transfer(selected['tunnel'],selected['departure'],args.out/'departure.json',stopping):raise ValueError('departure_failed')
             result['stages'].append({'stage':'departure','completed':True})
             departure=json.loads((args.out/'departure.json').read_text())

@@ -16,6 +16,8 @@ Usage: ./scripts/huananhu_sim.bash [--headless] [--rviz] [--no-localization]
   --map-mode MODE     prior (default) or mapping (no prior map)
   --render-engine ENG ogre (default) or ogre2 (diagnostic; CAD yaw failure on this GPU)
   --real-time-factor F simulator pacing only (default 0.2); physics step and sensor sim rates unchanged
+  --cuda-cad-python PATH  optional Python with PyTorch CUDA for exact CAD LiDAR filtering
+  --fast-sim          opt-in headless 5 ms profile, request 2.5 by default, requires --cuda-cad-python
   --saved-map FILE    load a validated saved-map manifest in prior mode
   --initial-imu-pose JSON  optional explicit map-to-initial-IMU [x,y,z,r,p,y]
   --headless          run Gazebo server only (-r -s)
@@ -54,8 +56,11 @@ navigation="${default_navigation}"
 map_mode=prior
 render_engine="${default_renderer}"
 real_time_factor="${default_factor}"
+pacing_explicit=false
+fast_sim=false
 saved_map_manifest=
 render_engine_library=auto
+cuda_cad_python=
 navigation_explicit=false
 initial_imu_pose=
 
@@ -74,7 +79,9 @@ while [[ $# -gt 0 ]]; do
     --map-mode) map_mode="${2:?missing map mode}"; shift ;;
     --render-engine-library) render_engine_library="${2:?missing library path or auto}"; shift ;;
     --render-engine) render_engine="${2:?missing renderer}"; shift ;;
-    --real-time-factor) real_time_factor="${2:?missing factor}"; shift ;;
+    --real-time-factor) real_time_factor="${2:?missing factor}"; pacing_explicit=true; shift ;;
+    --fast-sim) fast_sim=true ;;
+    --cuda-cad-python) cuda_cad_python="${2:?missing Python executable}"; shift ;;
     --saved-map) saved_map_manifest="${2:?missing manifest}"; shift ;;
     --initial-imu-pose) initial_imu_pose="${2:?missing pose JSON}"; shift ;;
     --check) check_only=true ;;
@@ -91,6 +98,16 @@ if [[ "${navigation_explicit}" == false && ( "${localization}" == false || "${ph
 fi
 case "$render_engine" in ogre|ogre2) ;; *) echo "Invalid renderer: $render_engine" >&2; exit 2 ;; esac
 case "$map_mode" in prior|mapping) ;; *) echo "Invalid map mode: $map_mode" >&2; exit 2 ;; esac
+if [[ -n "${cuda_cad_python}" && ( "${cuda_cad_python}" != /* || ! -f "${cuda_cad_python}" || ! -x "${cuda_cad_python}" ) ]]; then
+  echo "--cuda-cad-python requires an absolute executable path." >&2; exit 2
+fi
+if [[ "${fast_sim}" == true ]]; then
+  if [[ -z "${cuda_cad_python}" ]]; then
+    echo "--fast-sim requires --cuda-cad-python." >&2; exit 2
+  fi
+  headless=true
+  if [[ "${pacing_explicit}" == false ]]; then real_time_factor=2.5; fi
+fi
 if [[ "$navigation" == true && ( "$physics_test" == true || "$localization" == false || "$scene" != rmul_2027 ) ]]; then
   echo "Navigation requires rmul_2027 with localization and the formal gate." >&2; exit 2
 fi
@@ -205,7 +222,12 @@ echo "Starting ds_nav: ROS_DOMAIN_ID=${ROS_DOMAIN_ID}, IGN_PARTITION=${IGN_PARTI
 extra_launch_args=()
 if [[ -n "${saved_map_manifest}" ]]; then extra_launch_args+=("saved_map_manifest:=${saved_map_manifest}"); fi
 if [[ -n "${initial_imu_pose}" ]]; then extra_launch_args+=("initial_imu_pose:=${initial_imu_pose}"); fi
-exec /usr/bin/python3 "${script_dir}/sim_supervisor.py" -- ros2 launch huananhu_sim_bringup simulation.launch.py \
+if [[ -n "${cuda_cad_python}" ]]; then extra_launch_args+=("cuda_cad_python:=${cuda_cad_python}"); fi
+if [[ "${fast_sim}" == true ]]; then extra_launch_args+=("accelerated_sim:=true"); fi
+supervisor_args=()
+if [[ "${rviz}" == true ]]; then supervisor_args+=(--close-rviz-first); fi
+if [[ "${navigation}" == true ]]; then supervisor_args+=(--close-planner-first); fi
+exec /usr/bin/python3 "${script_dir}/sim_supervisor.py" "${supervisor_args[@]}" -- ros2 launch huananhu_sim_bringup simulation.launch.py \
   headless:="${headless}" \
   rviz:="${rviz}" \
   localization:="${localization}" \

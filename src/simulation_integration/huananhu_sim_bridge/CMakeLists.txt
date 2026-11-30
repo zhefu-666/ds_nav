@@ -15,6 +15,6 @@ install(PROGRAMS
 )
 
 install(FILES scripts/sensor_state_math.py DESTINATION lib/${PROJECT_NAME})
-install(FILES scripts/cad_self_filter.py DESTINATION lib/${PROJECT_NAME})
+install(FILES scripts/cad_self_filter.py scripts/cad_cuda.py DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

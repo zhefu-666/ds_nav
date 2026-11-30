@@ -42,6 +42,10 @@ def owned_processes(table, owner_pid, known):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--shutdown-report', type=Path)
+    parser.add_argument('--close-rviz-first', action='store_true',
+                        help='stop the simulation command gate and RViz before the launch')
+    parser.add_argument('--close-planner-first', action='store_true',
+                        help='stop navigation before Gazebo stops publishing the clock')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command
@@ -76,21 +80,62 @@ def main():
                     pass
         return {pid: birth for pid, birth in known.items() if table[pid][2] != 'Z'}
 
-    def forward(_signum, _frame):
-        nonlocal interrupted, shutdown_started
-        if interrupted:
-            return
+    def request_shutdown(_signum, _frame):
+        nonlocal interrupted
         interrupted = True
+
+    def stop_owned_nodes(names, timeout):
+        signalled = {}
+        for pid, birth in collect().items():
+            try:
+                argv = Path('/proc', str(pid), 'cmdline').read_bytes().split(b'\0', 2)[:2]
+                if not any(os.path.basename(argument) in names for argument in argv):
+                    continue
+                current = process_table().get(pid)
+                if current is None or current[1] != birth or current[2] == 'Z':
+                    continue
+                os.kill(pid, signal.SIGINT)
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+            signalled[pid] = birth
+            report['signals'].append(dict(pid=pid, start_ticks=birth, signal='SIGINT'))
+        if not signalled:
+            return None
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            live = collect()
+            if not any(live.get(pid) == birth for pid, birth in signalled.items()):
+                return True
+            time.sleep(.05)
+        return False
+
+    def begin_shutdown():
+        nonlocal shutdown_started
+        if args.close_rviz_first or args.close_planner_first:
+            # Keep /clock advancing while displays and pending TF lookups finish.
+            if stop_owned_nodes((b'sim_command_gate.py', b'sim_physics_test_gate.py'), 1.):
+                if args.close_rviz_first:
+                    stop_owned_nodes((b'rviz2',), 4.)
+                if args.close_planner_first:
+                    # Nav2 preshutdown calls the managed nodes' lifecycle services.
+                    # Keep those services and /clock available until the manager exits.
+                    manager_exited = stop_owned_nodes((b'lifecycle_manager',), 4.)
+                    if manager_exited is not None:
+                        report['lifecycle_manager_exited_before_launch'] = manager_exited
+                    report['planner_exited_before_launch'] = bool(stop_owned_nodes(
+                        (b'simulation_planner_server',), 6.))
         shutdown_started = time.monotonic()
         try:
             os.kill(child.pid, signal.SIGINT)
         except ProcessLookupError:
             pass
 
-    signal.signal(signal.SIGINT, forward)
-    signal.signal(signal.SIGTERM, forward)
+    signal.signal(signal.SIGINT, request_shutdown)
+    signal.signal(signal.SIGTERM, request_shutdown)
     try:
         while True:
+            if interrupted and shutdown_started is None:
+                begin_shutdown()
             collect()
             if shutdown_started is not None and time.monotonic()-shutdown_started >= 25:
                 report['launch_shutdown_timeout'] = True
@@ -101,7 +146,7 @@ def main():
                 break
             except subprocess.TimeoutExpired:
                 if os.getppid() != owner_pid and not interrupted:
-                    forward(signal.SIGTERM, None)
+                    request_shutdown(signal.SIGTERM, None)
     finally:
         for sig, budget in [(signal.SIGINT, 5), (signal.SIGTERM, 3), (signal.SIGKILL, 1)]:
             live = collect()
@@ -122,8 +167,11 @@ def main():
         child.wait()
         report['remaining'] = sorted(collect())
         report['launch_returncode'] = child.returncode
-        report['shutdown_clean'] = (not report.get('launch_shutdown_timeout') and not report['remaining'] and not any(
-            row['signal'] in ('SIGTERM', 'SIGKILL') for row in report['signals']))
+        report['shutdown_clean'] = (
+            not report.get('launch_shutdown_timeout') and not report['remaining']
+            and report.get('lifecycle_manager_exited_before_launch') is not False
+            and not any(row['signal'] in ('SIGTERM', 'SIGKILL') for row in report['signals'])
+        )
         if args.shutdown_report:
             with args.shutdown_report.open('x') as stream:
                 json.dump(report, stream, indent=2)

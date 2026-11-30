@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "reasons": [],
+  "shutdown": {
+    "launch_pid": 248575,
+    "signals": [
+      {
+        "pid": 248634,
+        "start_ticks": 2333024,
+        "signal": "SIGINT"
+      },
+      {
+        "pid": 248648,
+        "start_ticks": 2333024,
+        "signal": "SIGINT"
+      },
+      {
+        "pid": 249537,
+        "start_ticks": 2336147,
+        "signal": "SIGINT"
+      },
+      {
+        "pid": 249486,
+        "start_ticks": 2336145,
+        "signal": "SIGINT"
+      }
+    ],
+    "remaining": [],
+    "shutdown_clean": true,
+    "lifecycle_manager_exited_before_launch": true,
+    "planner_exited_before_launch": true,
+    "launch_returncode": 0
+  },
+  "wrapper_exit": 130
+}

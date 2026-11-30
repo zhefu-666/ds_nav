@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "scans": {
+    "artifacts/simulation_20261128/west_full_reverse/mission/passage.scan.npz": {
+      "mask_differences": 0,
+      "counts_match": true
+    },
+    "artifacts/simulation_20261128/west_full_reverse_slow/mission/passage.scan.npz": {
+      "mask_differences": 0,
+      "counts_match": true
+    },
+    "artifacts/simulation_20261127_resume2/east_full_continuous_amd/mission/passage.scan.npz": {
+      "mask_differences": 0,
+      "counts_match": true
+    },
+    "artifacts/simulation_20261128_resume/east_formal_repeat5_native_040/mission/passage.scan.npz": {
+      "mask_differences": 0,
+      "counts_match": true
+    },
+    "artifacts/simulation_20261128_resume/west_formal_repeat5_native_040/mission/passage.scan.npz": {
+      "mask_differences": 0,
+      "counts_match": true
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "evaluation_only": true,
+  "truth_used_for_control": false,
+  "interval_ns": [
+    11538999999,
+    121593000000
+  ],
+  "streams": {
+    "truth": {
+      "passed": true,
+      "reasons": [],
+      "samples": 5320,
+      "maximum_gap_ns": 21000001,
+      "allowed_gap_ns": 150000000
+    },
+    "contact_status": {
+      "passed": true,
+      "reasons": [],
+      "samples": 2177,
+      "maximum_gap_ns": 51000000,
+      "allowed_gap_ns": 150000000
+    },
+    "command": {
+      "passed": true,
+      "reasons": [],
+      "samples": 14564,
+      "maximum_gap_ns": 14000000,
+      "allowed_gap_ns": 150000000
+    }
+  },
+  "reasons": [],
+  "in_tunnel_at_stop": true,
+  "observation_sim_s": 8.104000000000001,
+  "max_xy_speed_m_s": 0.0,
+  "max_yaw_rate_rad_s": 0.0
+}

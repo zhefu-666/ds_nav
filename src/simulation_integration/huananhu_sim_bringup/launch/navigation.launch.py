@@ -26,6 +26,15 @@ def _setup(context):
         raise ValueError('map_mode must be prior or mapping')
     params_path = Path(LaunchConfiguration('nav_params_file').perform(context))
     params = yaml.safe_load(params_path.read_text())
+    accelerated = LaunchConfiguration('accelerated_sim').perform(context) == 'true'
+    if accelerated:
+        controller = params['controller_server']['ros__parameters']
+        # Humble schedules this loop by wall time. At ~2x this keeps the
+        # effective simulated period near the MPC's existing 50 ms step.
+        controller['controller_frequency'] = 45.0
+        controller['general_goal_checker']['stateful'] = False
+        # Leave room for estimator error inside the independent 150 mm gate.
+        controller['general_goal_checker']['xy_goal_tolerance'] = 0.12
     map_path = Path(LaunchConfiguration('map_yaml').perform(context)).resolve()
     if mode == 'prior' and not map_path.is_file():
         raise FileNotFoundError(map_path)
@@ -39,6 +48,11 @@ def _setup(context):
     planner['rog_map']['projection']['prior_map'].update(
         enable=mode == 'prior', yaml_path=str(map_path) if mode == 'prior' else '')
     if mode == 'mapping':
+        if params_path.resolve() == (share / 'config/navigation_sim.yaml').resolve():
+            # Short exploration paths start below the prior-navigation deadzone.
+            # Keep caller-supplied profiles authoritative.
+            follow_path = params['controller_server']['ros__parameters']['FollowPath']
+            follow_path['deadzone_speed_threshold'] = 0.0
         for key in ('local_costmap', 'global_costmap'):
             costmap = params[key][key]['ros__parameters']
             costmap['plugins'] = [p for p in costmap['plugins'] if p != 'static_layer']
@@ -90,10 +104,13 @@ def _setup(context):
         stream.write(ET.tostring(root, encoding='utf-8', xml_declaration=True))
     common = {'output': 'screen', 'parameters': [str(runtime_path)],
               'additional_env': {'FASTRTPS_DEFAULT_PROFILES_FILE': str(profile_path)}}
+    planner_options = common if not accelerated else {
+        **common, 'additional_env': {**common['additional_env'], 'OMP_WAIT_POLICY': 'PASSIVE'},
+    }
     actions = [RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=cleanup)]))]
     actions.extend([
         Node(package='huananhu_sim_bringup', executable='simulation_planner_server',
-             name='planner_server', **common),
+             name='planner_server', **planner_options),
         Node(package='nav2_controller', executable='controller_server', name='controller_server',
              remappings=[('/aft_mapped_to_init', '/sim/base_odom'),
                          ('cmd_vel', '/sim/nav_cmd_vel_global'),
@@ -131,5 +148,6 @@ def generate_launch_description():
         DeclareLaunchArgument('nav_params_file', default_value=str(share / 'config/navigation_sim.yaml')),
         DeclareLaunchArgument('map_yaml', default_value=str(share / 'maps/rmul_2027.yaml')),
         DeclareLaunchArgument('nav_autostart', default_value='true'),
+        DeclareLaunchArgument('accelerated_sim', default_value='false', choices=['true', 'false']),
         OpaqueFunction(function=_setup),
     ])

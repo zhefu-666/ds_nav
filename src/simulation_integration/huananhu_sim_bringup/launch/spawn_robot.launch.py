@@ -12,7 +12,8 @@ import xml.etree.ElementTree as ET
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, OpaqueFunction, RegisterEventHandler
+from launch.event_handlers import OnShutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from nav2_common.launch import ReplaceString
@@ -85,11 +86,29 @@ def spawn(context, *args, **kwargs):
         sdf_file.write(robot_xml)
 
     bridge_source = str(sim_share / "config" / "bridge.yaml")
+    bridge_cleanup = []
+    if LaunchConfiguration("lazy_planar_scan", default="false").perform(context) == 'true':
+        bridges = yaml.safe_load(Path(bridge_source).read_text())
+        planar = [bridge for bridge in bridges if bridge['ros_topic_name'] == '/scan']
+        if len(planar) != 1:
+            raise ValueError('Expected one planar /scan bridge')
+        planar[0]['lazy'] = True
+        with tempfile.NamedTemporaryFile(mode='w', prefix='huananhu_bridge_', suffix='.yaml',
+                                         delete=False) as stream:
+            yaml.safe_dump(bridges, stream, sort_keys=False)
+            lazy_bridge_path = Path(stream.name)
+
+        def cleanup_bridge(_context):
+            lazy_bridge_path.unlink(missing_ok=True)
+            return []
+
+        bridge_source = str(lazy_bridge_path)
+        bridge_cleanup = [RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=cleanup_bridge)]))]
     bridge_after_replace = ReplaceString(
         source_file=bridge_source, replacements={"<robot_name>": robot_name, "<sensor_parent>": "yaw1" if robot_model == "huananhu" else "chassis"}
     )
 
-    actions = [
+    actions = [*bridge_cleanup,
         Node(
             package="ros_gz_sim",
             executable="create",
@@ -139,6 +158,7 @@ def generate_launch_description():
                 "drive_model", default_value="proxy", choices=["proxy", "rollers"]
             ),
             DeclareLaunchArgument("robot_name", default_value="huananhu"),
+            DeclareLaunchArgument("lazy_planar_scan", default_value="false", choices=["true", "false"]),
             DeclareLaunchArgument("wheel_proportional_gain", default_value="0.30",
                                   description="Optional simulation wheel proportional gain; normal default unchanged"),
             DeclareLaunchArgument("wheel_integral_gain", default_value="1.0",

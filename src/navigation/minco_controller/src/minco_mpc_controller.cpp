@@ -17,6 +17,7 @@
 #endif
 
 #include "nav2_util/node_utils.hpp"
+#include "nav2_costmap_2d/cost_values.hpp"
 
 #include "tf2/LinearMath/Matrix3x3.h"
 #include "tf2/utils.h"
@@ -144,6 +145,8 @@ void MincoMpcController::configure(const rclcpp_lifecycle::LifecycleNode::WeakPt
     node, name + ".control_delay_compensation", rclcpp::ParameterValue(0.25));
   nav2_util::declare_parameter_if_not_declared(
     node, name + ".use_small_gyro_mode", rclcpp::ParameterValue(true));
+  nav2_util::declare_parameter_if_not_declared(
+    node, name + ".allow_in_place_goal_rotation", rclcpp::ParameterValue(false));
 
   nav2_util::declare_parameter_if_not_declared(
     node, name + ".use_acc_constraints", rclcpp::ParameterValue(false));
@@ -192,6 +195,7 @@ void MincoMpcController::configure(const rclcpp_lifecycle::LifecycleNode::WeakPt
   node->get_parameter(name + ".deadzone_speed_threshold", deadzone_speed_threshold_);
   node->get_parameter(name + ".control_delay_compensation", control_delay_compensation_);
   node->get_parameter(name + ".use_small_gyro_mode", use_small_gyro_mode_);
+  node->get_parameter(name + ".allow_in_place_goal_rotation", allow_in_place_goal_rotation_);
 
   node->get_parameter(name + ".use_acc_constraints", mpc_config_.use_acc_constraints);
   node->get_parameter(name + ".ax_min", mpc_config_.ax_min);
@@ -648,6 +652,39 @@ void MincoMpcController::applyGravityCompensation(
   vy = std::clamp(vy, mpc_config_.vy_min, mpc_config_.vy_max);
 }
 
+bool MincoMpcController::hasInPlaceRotationClearance(double x, double y) const
+{
+  if (!costmap_ros_ || !costmap_ros_->isCurrent()) {
+    return false;
+  }
+  auto * costmap = costmap_ros_->getCostmap();
+  std::lock_guard<nav2_costmap_2d::Costmap2D::mutex_t> lock(*costmap->getMutex());
+  const double footprint_radius = costmap_ros_->getLayeredCostmap()->getCircumscribedRadius();
+  if (!std::isfinite(footprint_radius) || footprint_radius <= 0.0) {
+    return false;
+  }
+  // The padded circle covers the footprint at every yaw, including overshoot.
+  const double radius = footprint_radius + costmap->getResolution() / std::sqrt(2.0);
+  unsigned int min_x, min_y, max_x, max_y;
+  if (!costmap->worldToMap(x - radius, y - radius, min_x, min_y) ||
+    !costmap->worldToMap(x + radius, y + radius, max_x, max_y))
+  {
+    return false;
+  }
+  for (auto my = min_y; my <= max_y; ++my) {
+    for (auto mx = min_x; mx <= max_x; ++mx) {
+      double cell_x, cell_y;
+      costmap->mapToWorld(mx, my, cell_x, cell_y);
+      if (std::hypot(cell_x - x, cell_y - y) <= radius &&
+        costmap->getCost(mx, my) >= nav2_costmap_2d::LETHAL_OBSTACLE)
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
   const geometry_msgs::msg::PoseStamped & pose,
   const geometry_msgs::msg::Twist & velocity,
@@ -729,9 +766,9 @@ geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
   cmd.header.frame_id = global_frame_;
 
   // Sync Nav2 success semantics: if GoalChecker says reached, output zero command immediately.
+  geometry_msgs::msg::PoseStamped goal_pose;
+  bool has_goal_pose = false;
   if (goal_checker != nullptr) {
-    geometry_msgs::msg::PoseStamped goal_pose;
-    bool has_goal_pose = false;
     {
       std::lock_guard<std::mutex> lk(plan_mtx_);
       if (!global_plan_.poses.empty()) {
@@ -775,6 +812,29 @@ geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
   std::vector<ReferencePoint> ref;
   bool ok_ref = buildReferenceFromOptPath(curr, ref);
 
+  // MINCO can omit a trajectory when XY is already reached. In this case
+  // the simulator may finish a small heading error using the checked goal.
+  if (!ok_ref && allow_in_place_goal_rotation_ && !use_small_gyro_mode_ && has_goal_pose) {
+    geometry_msgs::msg::Pose pose_tolerance;
+    geometry_msgs::msg::Twist velocity_tolerance;
+    if (goal_checker->getTolerances(pose_tolerance, velocity_tolerance)) {
+      const auto & position = pose.pose.position;
+      const double distance = std::hypot(
+        goal_pose.pose.position.x - position.x, goal_pose.pose.position.y - position.y);
+      const double yaw_error = normalizeYaw(tf2::getYaw(goal_pose.pose.orientation) -
+        tf2::getYaw(pose.pose.orientation));
+      const double yaw_tolerance = tf2::getYaw(pose_tolerance.orientation);
+      if (distance <= pose_tolerance.position.x && std::abs(yaw_error) > yaw_tolerance &&
+        yaw_tolerance > 0.0 && std::abs(yaw_error) <= 2.0 * yaw_tolerance &&
+        hasInPlaceRotationClearance(position.x, position.y))
+      {
+        cmd.twist.angular.z = std::clamp(
+          yaw_error / std::max(mpc_config_.lookahead_time, mpc_config_.dt),
+          mpc_config_.omega_min, mpc_config_.omega_max);
+        return finish(cmd, true, "NONE");
+      }
+    }
+  }
   if (!ok_ref || !solver_) {
     // 无参考则输出 0
     cmd.twist.linear.x = 0.0;

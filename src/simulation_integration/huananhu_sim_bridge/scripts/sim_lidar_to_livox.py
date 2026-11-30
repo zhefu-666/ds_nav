@@ -57,6 +57,7 @@ class LidarToLivox(Node):
         self.declare_parameter("self_filter_resource_dir", "")
         self.declare_parameter("self_filter_tolerance", .001)
         self.declare_parameter("self_filter_geometry", "visual_surface")
+        self.declare_parameter("self_filter_backend", "cpu")
         self.declare_parameter("self_filter_joint_topic", "/joint_states")
         self.declare_parameter("self_filter_max_joint_gap", .1)
         self.self_filter = None
@@ -64,10 +65,12 @@ class LidarToLivox(Node):
         self.self_counts = dict(batches=0, removed=0, dropped=0, history_errors=0)
         self.last_self_log = 0.0
         if self.get_parameter("self_filter").value:
+            backend = self.get_parameter("self_filter_backend").value
             self.self_filter = CadSelfFilter(
                 self.get_parameter("self_filter_resource_dir").value,
                 float(self.get_parameter("self_filter_tolerance").value),
-                self.get_parameter("self_filter_geometry").value)
+                self.get_parameter("self_filter_geometry").value, backend=backend)
+            self.get_logger().info(f'CAD self-filter backend: {backend}')
             self.joint_history = MeasuredJointHistory(self.self_filter.required,
                 float(self.get_parameter("self_filter_max_joint_gap").value))
             self.create_subscription(JointState,

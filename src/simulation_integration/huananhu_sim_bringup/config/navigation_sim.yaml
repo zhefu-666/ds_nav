@@ -61,6 +61,7 @@ controller_server:
       dt: 0.05
       lookahead_time: 0.5
       use_small_gyro_mode: false
+      allow_in_place_goal_rotation: true
       deadzone_speed_threshold: 0.01
       control_delay_compensation: 0.05
       Q:
