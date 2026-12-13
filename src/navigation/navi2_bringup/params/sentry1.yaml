@@ -426,7 +426,7 @@ planner_server:
           prior_map:
             enable: true
             # yaml_path: "$(find-pkg-share navi2)/maps/2026/rmuc2026_prior.yaml"
-            yaml_path: "$(find-pkg-share navi2)/maps/2026/rmuc2026_prior11.yaml"
+            yaml_path: "$(var map $(find-pkg-share navi2)/maps/2026/rmul2026.yaml)"
             # 留空时使用 YAML 的 image 字段，并相对 YAML 所在目录解析。
             pgm_path: ""
             frame_id: map

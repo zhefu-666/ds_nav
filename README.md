@@ -570,12 +570,13 @@ ros2 launch icp_relocalization gicp_relocalization.launch.py
 ros2 launch navi2 navigation2.launch.py
 ```
 
-启动比赛决策和通信：
+实车默认使用 2026 联盟赛地图和 EtherCAT。Point-LIO 已运行时，下面的 SSH 入口一次启动定位、导航、EtherCAT 和联盟赛状态订阅。与上面的分模块命令任选一种启动方式。
 
 ```bash
-ros2 launch bt_manager bt_manager.launch.py
-ros2 launch communication com.launch.py
+bash scripts/real_robot.bash navigation
 ```
+
+EtherCAT 默认速度上限为零。联盟赛状态订阅需要独立来源发布 `/sentry/rmul_status`。
 
 ### RMUL V1 实车通信与决策输入
 
@@ -917,5 +918,5 @@ ros2 topic hz /cmd_vel_mpc
 <div align="right">
 
 [回到顶部](#bit-robomaster-sentry-navigation)
-
+ 
 </div>

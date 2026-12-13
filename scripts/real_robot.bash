@@ -5,8 +5,8 @@ mode="${1:-}"
 if [[ "$mode" != mapping && "$mode" != navigation ]]; then
   echo 'Usage: bash scripts/real_robot.bash mapping|navigation'
   echo 'Environment: USE_RVIZ=false, NAV_PARAMS, NAV_MAP, GICP_CONFIG, FILTER_CONFIG'
-  echo 'Sensor/LIO must already be running. Optional navigation: NAV_SERIAL=rmul_v1, NAV_SERIAL_PORT=/dev/ttyACM0'
-  echo 'EtherCAT navigation: NAV_SERIAL=ethercat NAV_ECAT_MAX_SPEED_MPS=0.0'
+  echo 'Mapping starts Point-LIO with PCD saving. Navigation requires running Point-LIO. Optional legacy navigation: NAV_SERIAL=rmul_v1, NAV_SERIAL_PORT=/dev/ttyACM0'
+  echo 'Navigation defaults to EtherCAT. Set NAV_ECAT_MAX_SPEED_MPS to enable motion or NAV_SERIAL=off to disable communication.'
   exit 2
 fi
 workspace="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,7 +24,14 @@ for config_env in NAV_PARAMS NAV_MAP GICP_CONFIG FILTER_CONFIG; do
   fi
 done
 case "${USE_RVIZ:-false}" in true|false) ;; *) echo 'USE_RVIZ must be true or false.' >&2; exit 2 ;; esac
-serial_mode="${NAV_SERIAL:-off}"
+serial_mode="${NAV_SERIAL:-}"
+if [[ -z "$serial_mode" ]]; then
+  if [[ "$mode" == navigation ]]; then
+    serial_mode=ethercat
+  else
+    serial_mode=off
+  fi
+fi
 case "$serial_mode" in
   off) ;;
   rmul_v1|ethercat)
@@ -49,6 +56,9 @@ else
              nav2_smoother nav2_behaviors nav2_waypoint_follower
              nav2_velocity_smoother nav2_lifecycle_manager spatio_temporal_voxel_layer)
   resources+=(params/sentry1.yaml config/our.rviz)
+fi
+if [[ "$serial_mode" == ethercat ]]; then
+  packages+=(bt_manager)
 fi
 if [[ "$serial_mode" != off ]]; then
   packages+=(communication)
@@ -108,7 +118,17 @@ if [[ "$serial_mode" != off ]] &&
   echo 'A chassis communication node is already running. Stop it before selecting a backend.' >&2
   exit 1
 fi
-if [[ "$nodes" != *livox_pointlio_container* ]]; then
+if [[ "$mode" == mapping && "$nodes" == *livox_pointlio_container* ]]; then
+  for param in pcd_save.pcd_save_en publish.scan_publish_en; do
+    if [[ "$(timeout 5s ros2 param get /laserMapping "$param")" != 'Boolean value is: True' ]]; then
+      echo "Existing Point-LIO needs $param=true at startup. Stop its launch and rerun mapping." >&2
+      exit 1
+    fi
+  done
+elif [[ "$mode" == mapping && ( "$nodes" == *laserMapping* || "$nodes" == *livox_driver_node* ) ]]; then
+  echo 'Another sensor/LIO launch is running. Stop it before starting the mapping container.' >&2
+  exit 1
+elif [[ "$mode" == navigation && "$nodes" != *livox_pointlio_container* ]]; then
   echo 'Start the Point-LIO component container first (see README real-robot section).' >&2
   exit 1
 fi
@@ -137,6 +157,9 @@ start_window() {
   fi
 }
 if [[ "$mode" == mapping ]]; then
+  if [[ "$nodes" != *livox_pointlio_container* ]]; then
+    start_window pointlio ros2 launch point_lio livox_pointlio_intra_process.launch.py mapping_pcd:=true
+  fi
   start_window mapping ros2 launch navi2 slam.launch.py "use_rviz:=${USE_RVIZ:-false}"
 else
   gicp=(ros2 launch icp_relocalization gicp_relocalization.launch.py)
@@ -154,6 +177,7 @@ else
     start_window communication ros2 launch communication basic_nav_serial.launch.py \
       rmul_v1:=true "port:=${NAV_SERIAL_PORT:-/dev/ttyACM0}"
   elif [[ "$serial_mode" == ethercat ]]; then
+    start_window rmul_status ros2 launch bt_manager bt_manager.launch.py rmul_status_only:=true
     start_window communication ros2 run communication ecat_nav_bridge --ros-args -p "max_speed_mps:=$ecat_speed"
   fi
 fi

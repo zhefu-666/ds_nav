@@ -9,8 +9,8 @@
 - **机器人电脑**：连接雷达、底盘；运行驱动、LIO、地图、定位、导航、通信。以下未特别标注的命令均在这里执行。
 - **开发电脑**：SSH登录机器人；可运行RViz。SSH通了不代表DDS发现和数据传输通了。
 - **雷达网口**：建议独立连接交换机和两台雷达；管理网络使用另一网口或Wi-Fi。不要通过正在承载SSH的网口直接改地址。
-- `scripts/real_robot.bash mapping`：需要先启动LIO；启动二维建图和地图保存，不启动自动探索、底盘通信或比赛决策。
-- `scripts/real_robot.bash navigation`：需要先启动LIO；启动GICP、过滤、先验导航，不启动底盘通信或比赛决策。
+- `scripts/real_robot.bash mapping`：自动启动启用 PCD 保存的双雷达 Point-LIO，或复用已启用保存的实例；启动二维建图和地图保存，不启动自动探索、底盘通信或比赛决策。
+- `scripts/real_robot.bash navigation`：需要先启动LIO；使用 2026 联盟赛栅格和点云，启动 GICP、过滤、先验导航、EtherCAT 和联盟赛状态订阅。默认速度上限为零。
 - `start.bash`：桌面比赛入口，会启动PTP、传感器、定位、导航、决策、通信；首次接入不要直接用它代替分模块检查。
 
 请先记录：机器人SSH地址/用户、工作区绝对路径、雷达网口名及MAC、主机雷达网IP、两台雷达序列号/IP/前后角色、底盘串口、固件协议、ROS_DOMAIN_ID、地图版本与原点、实际外参。地址改动前保存原值。
@@ -89,11 +89,11 @@ ls "$(ros2 pkg prefix --share icp_relocalization)/pcd"
 
 | 项目 | 当前值 | 改哪里 |
 |---|---|---|
-| 机器人雷达网IP | 192.168.1.47 | JSON的`MID360.host_net_info`五个`*_ip` |
-| 前雷达 | 192.168.1.135 | JSON的`lidar_configs[].ip`、驱动YAML的`merge_front_ip` |
-| 后雷达 | 192.168.1.122 | JSON的`lidar_configs[].ip`、驱动YAML的`merge_back_ip` |
-| 主IMU | livox/imu_192_168_1_135 | 通用LIO launch的`pointlio_imu_topic`参数 |
-| PTP网口 | enp86s0 | `PTP_INTERFACE`环境变量 |
+| 机器人雷达网IP | 192.168.25.47 | JSON的`MID360.host_net_info`五个`*_ip` |
+| 前雷达 | 192.168.25.136 | JSON的`lidar_configs[].ip`、驱动YAML的`merge_front_ip` |
+| 后雷达 | 192.168.25.100 | JSON的`lidar_configs[].ip`、驱动YAML的`merge_back_ip` |
+| 主IMU | livox/imu_192_168_25_136 | 通用LIO launch的`pointlio_imu_topic`参数 |
+| PTP网口 | enp2s0 | `PTP_INTERFACE`环境变量 |
 
 JSON：[mixed_MID360_config.json](src/perception/livox_ros_driver2/config/mixed_MID360_config.json)。驱动YAML：[mixed_MID360_component.yaml](src/perception/livox_ros_driver2/config/mixed_MID360_component.yaml)。LIO参数：[mid360.yaml](src/perception/Point-LIO/config/mid360.yaml)。
 
@@ -106,36 +106,36 @@ ip -br link
 ip -br addr
 ip route
 nmcli device status
-# 下例enp3s0必须替换为真实雷达网口
-ethtool enp3s0
-ethtool -T enp3s0
-ip neigh show dev enp3s0
+# 下例enp2s0必须替换为真实雷达网口
+ethtool enp2s0
+ethtool -T enp2s0
+ip neigh show dev enp2s0
 ```
 
 看：链路是否UP、协商速率、现有网段、网卡是否支持硬件时间戳/PHC。`ip neigh`为空不等于无设备；可能尚未发生ARP通信。已知旧地址时：
 
 ```bash
-sudo arping -I enp3s0 -c 3 192.168.1.135
-sudo arping -I enp3s0 -c 3 192.168.1.122
-sudo timeout 5s tcpdump -ni enp3s0 -c 20 'arp or udp'
+sudo arping -I enp2s0 -c 3 192.168.25.136
+sudo arping -I enp2s0 -c 3 192.168.25.100
+sudo timeout 5s tcpdump -ni enp2s0 -c 20 'arp or udp'
 ```
 
 看MAC回应及UDP源地址。ping失败不能单独判雷达离线；最终以驱动收到新鲜点云/IMU为准。未知IP时用Livox Viewer 2设备发现、设备序列号和抓包交叉确认，不猜历史地址。
 
 ### 3.3 配置机器人网口静态地址
 
-以下统一采用**示例**：主机192.168.25.100/24、前雷达192.168.25.136、后雷达192.168.25.137，网口enp3s0。三者不能冲突。若保持原网段，则替换成原网段的有效值。
+以下统一采用**示例**：主机192.168.25.47/24、前雷达192.168.25.136、后雷达192.168.25.100，网口enp2s0。三者不能冲突。若保持原网段，则替换成原网段的有效值。
 
 NetworkManager管理的Ubuntu可新建专用配置；先确认该网口不承载当前SSH：
 
 ```bash
 nmcli connection show
-sudo nmcli connection add type ethernet ifname enp3s0 \
+sudo nmcli connection add type ethernet ifname enp2s0 \
   con-name ds-nav-lidar ipv4.method manual \
-  ipv4.addresses 192.168.25.100/24 ipv4.never-default yes \
+  ipv4.addresses 192.168.25.47/24 ipv4.never-default yes \
   ipv6.method disabled
 sudo nmcli connection up ds-nav-lidar
-ip -br addr show enp3s0
+ip -br addr show enp2s0
 ip route get 192.168.25.136
 ```
 
@@ -146,9 +146,9 @@ ip route get 192.168.25.136
 1. 从[Livox官方下载页](https://www.livoxtech.com/mid-360/downloads)取得Viewer 2及Mid-360手册；按手册接线与供电。
 2. 停止占用该雷达的驱动/Viewer；一次处理一台，按序列号确认前后雷达。
 3. 电脑先进入雷达旧IP所在子网，例如旧192.168.1.*网段；打开Viewer 2并确认能看到该设备。
-4. 选中目标设备，进入设备设置，设置静态IP；前雷达填示例192.168.25.136，后雷达填192.168.25.137。具体控件名称以所用Viewer版本为准。
+4. 选中目标设备，进入设备设置，设置静态IP；前雷达填示例192.168.25.136，后雷达填192.168.25.100。具体控件名称以所用Viewer版本为准。
 5. 按工具提示应用/重连；若提示重启，按提示重启。不要同时修改无法区分的两台设备。
-6. 电脑切换到新子网192.168.25.100/24，重新发现设备，核对序列号、新地址、点云。另一台重复操作。
+6. 电脑切换到新子网192.168.25.47/24，重新发现设备，核对序列号、新地址、点云。另一台重复操作。
 7. 更新下面的驱动配置；Viewer验证后关闭Viewer再启动ROS驱动。
 
 官方操作依据：[Mid-360用户手册v1.2](https://terra-1-g.djicdn.com/851d20f7b9f64838a34cd02351370894/Livox/Livox_Mid-360_User_Manual_EN.pdf)连接与IP设置章节。接线、电源和静态IP修改以官方手册为准。
@@ -169,22 +169,22 @@ cp src/perception/msg_convert/config/cloud_registered_crop_filter.yaml ~/ds_nav_
 
 ```json
 "host_net_info": {
-  "cmd_data_ip": "192.168.25.100", "cmd_data_port": 56100,
-  "push_msg_ip": "192.168.25.100", "push_msg_port": 56200,
-  "point_data_ip": "192.168.25.100", "point_data_port": 56300,
-  "imu_data_ip": "192.168.25.100", "imu_data_port": 56400,
-  "log_data_ip": "192.168.25.100", "log_data_port": 56500
+  "cmd_data_ip": "192.168.25.47", "cmd_data_port": 56100,
+  "push_msg_ip": "192.168.25.47", "push_msg_port": 56200,
+  "point_data_ip": "192.168.25.47", "point_data_port": 56300,
+  "imu_data_ip": "192.168.25.47", "imu_data_port": 56400,
+  "log_data_ip": "192.168.25.47", "log_data_port": 56500
 }
 ```
 
-这是原JSON中`MID360.host_net_info`的替换片段，不是完整文件。`lidar_configs`中原`.122`改为后雷达`.137`，原`.135`改为前雷达`.136`，保留其余字段。UDP端口保持原配置；不要只修改其中一个host IP字段。
+这是原JSON中`MID360.host_net_info`的替换片段，不是完整文件。`lidar_configs`中前雷达使用 `192.168.25.136`，后雷达使用 `192.168.25.100`，保留其余字段。UDP端口保持原配置；不要只修改其中一个host IP字段。
 
 在`driver.yaml`的`/**.ros__parameters`下修改：
 
 ```yaml
 user_config_path: /home/实际用户/ds_nav_config/lidar.json
 merge_front_ip: 192.168.25.136
-merge_back_ip: 192.168.25.137
+merge_back_ip: 192.168.25.100
 ```
 
 路径必须是真实绝对路径；YAML中`~`不会自动像shell那样展开。保留`merge_output_topic: livox/lidar`、`xfer_format: 1`及现有接口。前后雷达换角色会改变外参方向，不能只对调IP。
@@ -198,7 +198,7 @@ ros2 launch point_lio livox_pointlio_intra_process.launch.py \
   pointlio_imu_topic:=livox/imu_192_168_25_136
 ```
 
-不要用`mixed_livox_pointlio_intra_process.launch.py`包装入口覆盖这三个参数：它内部固定传入默认配置和旧IMU话题。`lio.yaml`中的`common.imu_topic`也应更新便于独立启动一致，但通用launch传入的参数优先。
+不要用`mixed_livox_pointlio_intra_process.launch.py`包装入口覆盖这三个参数：它内部固定传入仓库默认配置和主IMU话题。`lio.yaml`中的`common.imu_topic`也应更新便于独立启动一致，但通用launch传入的参数优先。
 
 检查配置语法：
 
@@ -232,17 +232,17 @@ PY
 
 ### 4.2 PTP
 
-先用`ethtool -T enp3s0`确认网卡硬件能力；不支持时不能把启动成功当硬件同步通过。独立终端：
+先用`ethtool -T enp2s0`确认网卡硬件能力；不支持时不能把启动成功当硬件同步通过。独立终端：
 
 ```bash
-sudo env PTP_INTERFACE=enp3s0 bash scripts/ptp_sync.bash
+sudo bash scripts/ptp_sync.bash
 ```
 
 该脚本会关闭NTP/chrony/timesyncd并重启已有ptp4l/phc2sys，运行前确认机器没有其他依赖这些服务的任务。另一个终端看：
 
 ```bash
-tail -n 40 /tmp/ptp4l_enp3s0.log
-tail -n 40 /tmp/phc2sys_enp3s0.log
+tail -n 40 /tmp/ptp4l_enp2s0.log
+tail -n 40 /tmp/phc2sys_enp2s0.log
 ```
 
 查链路/PHC错误、端口状态、offset是否持续稳定。双雷达时间戳类型、点内时间与主IMU新鲜度还需独立核对；PTP进程存在不证明全部同步。结束后按原系统配置恢复时间服务，不能不加区分地同时启用多个时间守护进程。
@@ -303,7 +303,7 @@ timeout 5s ros2 run tf2_ros tf2_echo camera_init slambase
 
 ### 7.1 二维地图
 
-确保没有GICP、map_server、另一套slam_toolbox在运行；LIO保持运行：
+确认没有 GICP、map_server 或另一套 slam_toolbox 在运行。首次建图可直接运行下列入口。已有 LIO 时，脚本会核对点云发布和 PCD 保存开关；普通导航配置启动的 LIO 需在开始采集前正常退出。
 
 ```bash
 MAP_OUTPUT_DIR="$HOME/ds_nav_maps" USE_RVIZ=false bash scripts/real_robot.bash mapping
@@ -338,7 +338,7 @@ ls -lh ~/ds_nav_maps/site_01.*
 
 ### 7.2 三维PCD供GICP使用
 
-只保存二维PGM不能直接给GICP。采集前在自己的`lio.yaml`中找到已有的`pcd_save`分组，设置`pcd_save_en: true`；保留正确节点层级，按采集时长选择已有`interval`参数。`interval: -1`会累计到结束保存，长时间采集可能占用大量内存。
+脚本新启动的 Point-LIO 会覆盖 `pcd_save.pcd_save_en=true` 和 `publish.scan_publish_en=true`。使用自定义配置手动预启动 LIO 时，在通用 launch 命令中加 `mapping_pcd:=true`。分段仍由原有 `pcd_save.interval` 控制。`interval: -1`会累计到结束保存，长时间采集可能占用大量内存。
 
 重启LIO加载该配置会重置局部坐标，必须重新开始同一轮建图。当前实现把分段PCD写到编译期Point-LIO源码根下`PCD/scans_<编号>.pcd`，正常退出时把尚未保存部分写到`PCD/scans.pcd`；后者不保证包含此前所有分段。使用Ctrl+C正常退出后核对日志和文件，不能只取最后残余文件当完整地图。保留完整分段、对应二维地图及坐标变换记录。
 
@@ -348,16 +348,15 @@ GICP目标PCD与二维地图必须处于一致的map坐标约定。slam_toolbox�
 
 ### 8.1 完成配置配套
 
-编辑自己的`nav.yaml`：
+将 `NAV_MAP` 指向保存的地图 YAML 的绝对路径，并将配套 PGM 放在 YAML 的 `image` 指定位置。默认 `sentry1.yaml` 让 ROGMap 投影先验跟随 Nav2 的地图选择。普通换图只需指定一次二维地图。已有自定义 `NAV_PARAMS` 若把 `projection.prior_map.yaml_path` 写成固定路径，仍会使用该路径；需要联动时从当前 `sentry1.yaml` 复制该字段。
 
-- `planner_server.ros__parameters.MincoPlanner`下ROGMap投影先验`prior_map.yaml_path`改为新先验二维地图绝对路径，PGM通过该YAML解析；查看原文件实际嵌套，不随意增加重复键。
-- 保留PRIORMAP导航模式；核对地图范围、ROGMap中心/Z窗口、机器人半径和杆臂。
-- Nav2的`NAV_MAP`是另一项，必须同时指向所需静态地图；两份地图可有不同用途，但必须同坐标系。
+保存脚本默认 trinary 地图使用 `free_thresh: 0.196`。对于之前以默认脚本保存且仍保留原始 PGM 的 trinary 地图，如 YAML 中为 `free_thresh: 0.25`，可在副本中改为 `0.196`，再加载并核对未知区域。
 
 编辑`gicp.yaml`：
 
 - `target_pcd_file`：经过处理并验证坐标的PCD绝对路径。
 - `initial_pose`：当前上电位置在目标地图中的[x,y,z,roll,pitch,yaw]，角度按配置使用弧度；实测填写。
+- `default_pose_on_timeout`：按现场坐标核对超时回退位姿。定位验收以 `localized` 为准。
 - 保留定位质量/稳定性/初始位姿保护门槛，检查质量分布，不能为了得到TF而放宽门槛。
 
 编辑`filter.yaml`：现有`positions`、`box_sizes`是旧赛场的裁剪区域，`remove_inside: true`会删除框内点。新场地必须逐个核对/重设，并在RViz观察markers和过滤前后障碍。不要未经确认直接复制旧框或把数组清空当作可靠禁用（实现有单框回退）。
@@ -373,11 +372,17 @@ ros2 node list
 # 确认窗口内launch均已结束后才执行；不要靠断SSH停车
 tmux kill-session -t ds_nav_real
 NAV_MAP="$HOME/ds_nav_maps/site_01.yaml" \
-NAV_PARAMS="$HOME/ds_nav_config/nav.yaml" \
 GICP_CONFIG="$HOME/ds_nav_config/gicp.yaml" \
 FILTER_CONFIG="$HOME/ds_nav_config/filter.yaml" \
 USE_RVIZ=false bash scripts/real_robot.bash navigation
 ```
+
+桌面入口 `bash start.bash` 也接受相同的 `NAV_MAP`、`GICP_CONFIG`、`FILTER_CONFIG` 和可选的 `NAV_PARAMS`。
+
+当前实车网口：EtherCAT 使用 `enp3s0`，Livox/PTP 使用 `enp2s0`。
+
+导航入口默认启动 EtherCAT 桥接。先启动 qingyu 主站，两端 ROS 域一致（默认 0），并退出手工启动的桥接和速度发布。桥接读取 `/cmd_vel_mpc`，向 `/ecat/tx_pdo` 发送速度并校验 `/ecat/rx_pdo` 回传。用 `/ecat/status_valid` 确认链路。通过固定零航向联调后，在启动命令前设置 `NAV_ECAT_MAX_SPEED_MPS` 为现场确认的速度上限。单独验证规划时可设置 `NAV_SERIAL=off`。PDO 回传目前用于链路有效性，现有裁判系统状态来源仍需单独提供。
+
 
 LIO需仍在独立终端运行；如果为保存PCD已停止LIO，先重新启动并按实际上电位置更新GICP初值。GICP与slam_toolbox不可同时发布`map -> camera_init`。
 
@@ -390,7 +395,8 @@ LIO需仍在独立终端运行；如果为保存PCD已停止LIO，先重新启�
   → Nav2 BT → ComputePathToPose → MINCO planner
 地图：/cloud_registered_full → ROGMap occupancy/projection/ESDF → 搜索与轨迹优化
   → /opt_path → MPC + /aft_mapped_to_init → /cmd_vel_mpc
-  → communication（另行启动）→ 串口 → 下位机
+  → ecat_nav_bridge → /ecat/tx_pdo → qingyu → 下位机
+下位机 → qingyu → /ecat/rx_pdo → ecat_nav_bridge → /ecat/status_valid
 辅助costmap：/cloud_registered → 全局STVL
              /cloud_registered → crop filter → /cloud_registered_filtered → 局部STVL
 定位：PCD + /cloud_registered_full → GICP → map到camera_init
@@ -438,9 +444,9 @@ ros2 topic info /cmd_vel_mpc -v
 
 实际发送目标会使后续通信可能驱动车辆，必须完成现场运动授权、急停和定位检查。优先用RViz的Nav2目标工具，先单个低速短距离任务；取消用RViz Cancel。核对任务状态、到点误差、轨迹新鲜度、取消后速度以及实际底盘停止。
 
-`/opt_path`是自定义轨迹消息，不是普通Path；可视化看`/opt_path_vis`、`/astar_path_vis`、`/mpc_predict_path`。`/cmd_vel_mpc`保留世界系速度语义，communication会结合方向信息转换，不能在未知坐标约定下直接比较电控轴速度。
+`/opt_path`是自定义轨迹消息，不是普通Path；可视化看`/opt_path_vis`、`/astar_path_vis`、`/mpc_predict_path`。`/cmd_vel_mpc`保留世界系速度语义，EtherCAT 桥接沿用固定零航向的平移约定。开启速度前先验证轴向和航向。
 
-### 9.4 底盘接入与比赛决策
+### 9.4 旧串口方案（单独联调）
 
 ```bash
 ls -l /dev/serial/by-id/ /dev/ttyACM* 2>/dev/null
@@ -455,10 +461,10 @@ id
 ros2 launch communication com.launch.py
 ```
 
-看收发状态、下位机速度反馈和超时停车；串口能打开不证明协议或速度转换正确。基础到点/取消/停车/避障通过后，再按[bt_manager说明](src/decision/bt_manager/README.md)核对实际XML、场地坐标、姿态与裁判协议，启动比赛决策：
+看收发状态、下位机速度反馈和超时停车；串口能打开不证明协议或速度转换正确。默认 EtherCAT 实车入口已启动联盟赛状态订阅。单独联调该订阅时使用：
 
 ```bash
-ros2 launch bt_manager bt_manager.launch.py
+ros2 launch bt_manager bt_manager.launch.py rmul_status_only:=true
 ```
 
 停止/取消、控制消息断流、传感器/定位异常和SSH断线时的底盘处理必须独立验证，不能用仿真停止结果替代。

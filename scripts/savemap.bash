@@ -17,7 +17,7 @@ Environment overrides:
   FORMAT=pgm|png|bmp       default: pgm
   MODE=trinary|scale|raw   default: trinary
   OCC=0.65                 default: 0.65
-  FREE=0.25                default: 0.25
+  FREE=0.196               default: 0.196 for trinary, 0.25 otherwise
   AUTO_SAVE_INTERVAL=60    save repeatedly after this many seconds; unset for one save
   MAP_OUTPUT_DIR=...       default: $HOME/ds_nav_maps (timestamped checkpoints)
 EOF
@@ -46,7 +46,12 @@ REQUESTED_MAP_NAME="${2:-${MAP_NAME:-}}"
 FORMAT="${FORMAT:-pgm}"
 MODE="${MODE:-trinary}"
 OCC="${OCC:-0.65}"
-FREE="${FREE:-0.25}"
+# Trinary encodes unknown as gray 205 (occupancy 50/255).
+if [[ "$MODE" == trinary ]]; then
+  FREE="${FREE:-0.196}"
+else
+  FREE="${FREE:-0.25}"
+fi
 AUTO_SAVE_INTERVAL="${AUTO_SAVE_INTERVAL:-}"
 
 export ROS_LOG_DIR="${ROS_LOG_DIR:-/tmp}"

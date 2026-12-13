@@ -11,8 +11,8 @@
     cmdline_input_bd_code: livox0000000001
     enable_internal_lidar_merge: true
     enable_merge_debug: false
-    merge_front_ip: 192.168.1.135
-    merge_back_ip: 192.168.1.122
+    merge_front_ip: 192.168.25.136
+    merge_back_ip: 192.168.25.100
     merge_output_topic: livox/lidar
     merge_frame_id: livox_frame
     merge_max_interval_ms: 5.0
