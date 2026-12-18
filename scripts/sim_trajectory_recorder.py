@@ -29,6 +29,7 @@ from ros_gz_interfaces.msg import Contacts
 from ros_interfaces.msg import MpcPositionCommand
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import String
+from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer, TransformListener
 
 from sim_trajectory_evaluate import compose
@@ -44,7 +45,7 @@ def pose_dict(pose):
 
 
 class Recorder(Node):
-    def __init__(self, stream, mode, tf_wait):
+    def __init__(self, stream, mode, tf_wait, crossing_fixture=False):
         super().__init__('sim_trajectory_recorder',
                          parameter_overrides=[Parameter('use_sim_time', value=True)])
         self.stream, self.mode, self.tf_wait = stream, mode, tf_wait
@@ -76,6 +77,17 @@ class Recorder(Node):
         self.create_subscription(Contacts, '/assessment/body_contacts', self.contact, qos_profile_sensor_data)
         self.create_subscription(String, '/assessment/body_contact_status', self.contact_status, qos_profile_sensor_data)
         self.create_subscription(MpcPositionCommand, '/opt_path', self.opt_path, qos_profile_sensor_data)
+        if crossing_fixture:
+            self.create_subscription(TFMessage, '/assessment/algorithm_crossing_pose',
+                                     self.crossing_truth, qos_profile_sensor_data)
+
+    def crossing_truth(self, msg):
+        for row in msg.transforms:
+            if row.child_frame_id.split('::')[-1] != 'algorithm_bench_cross':
+                continue
+            p = row.transform.translation
+            self.write({'kind': 'crossing_fixture_truth', 'stamp_ns': stamp_ns(row.header.stamp),
+                        'position': [p.x, p.y, p.z]})
 
     def write(self, row):
         row.setdefault('receipt_wall_monotonic_s', time.monotonic())
@@ -194,6 +206,7 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--tf-wait', type=float, default=2., help='wall seconds to await exact-stamp TF')
     parser.add_argument('--warmup-seconds', type=float, default=0., help='retain preflight separately before formal capture')
+    parser.add_argument('--crossing-fixture', action='store_true')
     parser.add_argument('--ready-file', type=Path, help='exclusive readiness sidecar for the owning fixture')
     args = parser.parse_args()
     if not 0 < args.duration <= 86400 or not 0 < args.tf_wait <= 30:
@@ -215,7 +228,7 @@ def main():
     signal.signal(signal.SIGTERM, terminate)
     with ExitStack() as stack:
         stream = stack.enter_context((preflight if args.warmup_seconds else args.out).open('x'))
-        node = Recorder(stream, args.mode, args.tf_wait)
+        node = Recorder(stream, args.mode, args.tf_wait, args.crossing_fixture)
         capturing = not args.warmup_seconds
         started = time.monotonic()
         reason = 'duration_reached'

@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "purpose": "framework_pointlio_exit_development",
+  "ordinary_position_error_m": 0.15,
+  "ordinary_yaw_error_deg": 2.5,
+  "physical_stop": {
+    "settle_sim_s": 2.0,
+    "observe_sim_s": 1.0,
+    "max_xy_speed_m_s": 0.05,
+    "max_yaw_rate_rad_s": 0.05
+  },
+  "cases": [
+    {
+      "name": "motion_localization_exit_revokes_trajectory",
+      "target": [
+        -4.4,
+        0,
+        0.0
+      ],
+      "expect": "aborted",
+      "fault": "pointlio_exit"
+    }
+  ]
+}

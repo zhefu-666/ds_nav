@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "purpose": "H09_motion_safety_fault_sequence_development",
+  "ordinary_position_error_m": 0.15,
+  "ordinary_yaw_error_deg": 2.5,
+  "physical_stop": {
+    "settle_sim_s": 2,
+    "observe_sim_s": 1,
+    "max_xy_speed_m_s": 0.05,
+    "max_yaw_rate_rad_s": 0.05
+  },
+  "cases": [
+    {
+      "name": "cancel_moving_goal",
+      "target": [-4.4, 0.0, 0.0],
+      "expect": "canceled"
+    },
+    {
+      "name": "planner_timeout_replacement_grace",
+      "target": [-5.3, 0.0, 0.0],
+      "expect": "aborted",
+      "fault": "planner_timeout"
+    },
+    {
+      "name": "motion_clock_pause_revokes_trajectory",
+      "target": [-4.4, 0.0, 0.0],
+      "expect": "aborted",
+      "fault": "clock_pause"
+    },
+    {
+      "name": "motion_localization_exit_revokes_trajectory",
+      "target": [-5.3, 0.0, 0.0],
+      "expect": "aborted",
+      "fault": "pointlio_exit"
+    }
+  ]
+}

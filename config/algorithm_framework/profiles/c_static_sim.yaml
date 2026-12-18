@@ -1,0 +1,20 @@
+schema_version: 1
+name: c_static_sim
+plugins:
+  search: search_plugins:Kastar
+  trajectory: plugins:Minco
+  controller: plugins:Mpc
+map:
+  path: ../../../src/simulation_integration/huananhu_sim_bringup/maps/rmul_2027.yaml
+  reduction: 5
+  # Rounded up from the existing padded CAD footprint corner radius (0.60904 m).
+  clearance_m: 0.61
+  scene:
+    world: ../../../src/simulation_integration/huananhu_sim_resources/worlds/rmul_2027_world.sdf
+    model: ../../../src/simulation_integration/huananhu_sim_resources/models/rmul_2027/model.sdf
+    blocked_collisions: [west_roof, east_roof]
+limits:
+  speed_m_s: 0.2
+  yaw_rad_s: 0.3
+  acceleration_m_s2: 0.25
+pipeline: search_then_optimize

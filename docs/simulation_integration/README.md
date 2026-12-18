@@ -28,6 +28,7 @@ python3 scripts/sim_mission_assess.py NEW_RUN --out NEW_RUN/mission_assessment_v
 ## 1. 当前完成情况
 
 **已知地图、两处已知隧道、显式任务入口下，9项主场景和2项额外冷启动复验已经全部通过。** 这不代表所有仿真能力、所有故障模式或实车已经验收。
+chcp 65001 >$null; cls; gps | ? {$_.Name -match 'deep|dsh|bun|elec|node|trae|nap'} | ft Name,Id,StartTime -Auto; ls C:\Users\liu\.dsh\plugins | select -exp Name; sls -Path "C:\Users\liu\.dsh\plugins\*\*.ts","C:\Users\liu\.dsh\plugins\*\*.js","C:\Users\liu\.dsh\plugins\*\*.json" -Pattern "quiet|sleep|weekend|lifeTick" 2>$null | select -first 20 Filename,LineNumber,Line | ft -Auto
 
 最终配置运行记录位于：
 

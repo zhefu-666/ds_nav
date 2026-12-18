@@ -10,6 +10,7 @@ Motion distortion, moving occlusion and yaw1 installation still need acceptance.
 """
 
 import copy
+import signal
 import time
 from collections import deque
 from cad_self_filter import CadSelfFilter, MeasuredJointHistory
@@ -18,6 +19,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import PointCloud2, JointState
 from sensor_msgs_py import point_cloud2 as pc2
 
@@ -282,10 +284,19 @@ class LidarToLivox(Node):
 
 
 def main():
-    rclpy.init()
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = LidarToLivox()
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
     try:
-        rclpy.spin(node)
+        while rclpy.ok() and not stopping:
+            rclpy.spin_once(node, timeout_sec=.1)
     except KeyboardInterrupt:
         pass
     finally:

@@ -52,6 +52,7 @@ def generate_launch_description():
     map_mode = LaunchConfiguration("map_mode")
     navigation = LaunchConfiguration("navigation")
     accelerated = LaunchConfiguration("accelerated_sim")
+    vehicle_stack = LaunchConfiguration("vehicle_stack")
     rviz = LaunchConfiguration("rviz")
     robot_model = LaunchConfiguration("robot_model")
     drive_model = LaunchConfiguration("drive_model")
@@ -72,6 +73,10 @@ def generate_launch_description():
 
     def make_gazebo(context):
         fast = accelerated.perform(context) == 'true'
+        if vehicle_stack.perform(context) == 'true' and (
+                fast or navigation.perform(context) != 'true'
+                or os.environ.get('ROS_LOCALHOST_ONLY') != '1'):
+            raise ValueError('vehicle_stack requires local-only ROS, navigation and the normal physics profile')
         if fast and (headless.perform(context) != 'true' or rviz.perform(context) == 'true'
                      or navigation.perform(context) != 'true' or robot_model.perform(context) != 'huananhu'
                      or drive_model.perform(context) != 'rollers'
@@ -213,18 +218,23 @@ def generate_launch_description():
 
     lidar_adapter = OpaqueFunction(function=make_lidar_adapter)
 
+    point_lio_config = PathJoinSubstitution([sim_share, 'config', PythonExpression([
+        "'pointlio_sim.yaml' if '", robot_model,
+        "' == 'huananhu' else 'pointlio_carrier.yaml'"])])
     point_lio = Node(
         package="point_lio",
         executable="pointlio_mapping",
-        parameters=[
-            PathJoinSubstitution([sim_share, 'config', PythonExpression([
-                "'pointlio_sim.yaml' if '", robot_model,
-                "' == 'huananhu' else 'pointlio_carrier.yaml'"])]),
-            {"use_sim_time": True},
-        ],
+        parameters=[point_lio_config, {"use_sim_time": True}],
         remappings=[("/tf", "tf"), ("/tf_static", "tf_static")],
-        condition=IfCondition(localization_ok),
+        condition=IfCondition(PythonExpression(["(", localization_ok, ") and '", vehicle_stack, "' == 'false'"])),
         output="screen",
+    )
+    point_lio_container = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(PathJoinSubstitution([
+            get_package_share_directory('point_lio'), 'launch',
+            'single_livox_pointlio_intra_process.launch.py'])),
+        condition=IfCondition(vehicle_stack),
+        launch_arguments={'sensor_source': 'simulated', 'pointlio_params_file': point_lio_config}.items(),
     )
 
     state_adapter = Node(
@@ -337,7 +347,7 @@ def generate_launch_description():
         if event.returncode != 0:
             return [LogInfo(msg='ERROR: localization did not become ready; navigation was not created.')]
         bundle = load_bundle(context)
-        arguments = {'map_mode': map_mode, 'accelerated_sim': accelerated}
+        arguments = {'map_mode': map_mode, 'accelerated_sim': accelerated, 'vehicle_stack': vehicle_stack}
         if bundle:
             arguments['map_yaml'] = bundle['yaml_path']
         return [IncludeLaunchDescription(
@@ -353,7 +363,10 @@ def generate_launch_description():
         target_action=navigation_wait, on_exit=start_navigation))
     nav_command_adapter = Node(
         package='huananhu_sim_bridge', executable='sim_nav_command_adapter.py',
-        parameters=[{'use_sim_time': True}], condition=IfCondition(nav_ok), output='screen',
+        parameters=[{'use_sim_time': True, 'command_topic': PythonExpression([
+            "'/cmd_vel_mpc' if '", vehicle_stack, "' == 'true' else '/sim/nav_cmd_vel_global'"]),
+            'require_nav2_intent': ParameterValue(vehicle_stack, value_type=bool)}],
+        condition=IfCondition(nav_ok), output='screen',
     )
 
     return LaunchDescription(
@@ -397,6 +410,8 @@ def generate_launch_description():
                                   description='Optional absolute Python executable with PyTorch CUDA for exact CAD filtering'),
             DeclareLaunchArgument('accelerated_sim', default_value='false', choices=['true', 'false'],
                                   description='Opt-in 5 ms headless simulation profile'),
+            DeclareLaunchArgument('vehicle_stack', default_value='false', choices=['true', 'false'],
+                                  description='Use vehicle Nav2 composition with Gazebo sensor inputs'),
             DeclareLaunchArgument('initial_imu_pose', default_value=''),
             DeclareLaunchArgument("rviz", default_value="false"),
             DeclareLaunchArgument("rviz_config", default_value="sim.rviz",
@@ -422,6 +437,7 @@ def generate_launch_description():
             posture_controller,
             lidar_adapter,
             point_lio,
+            point_lio_container,
             state_adapter,
             local_map_origin,
             TimerAction(period=8.0, actions=[gicp]),

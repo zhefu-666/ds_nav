@@ -118,8 +118,13 @@ def assess(p, expected_passes=None):
                 reasons.append(label+'_not_proven')
             if label == 'relocalization' and data.get('parameter_restored') is not True:
                 reasons.append('gicp_parameter_restore_not_proven')
-            if label == 'navigation_refresh' and data.get('commands') != [3,0]:
-                reasons.append('navigation_reset_startup_not_proven')
+            if label == 'navigation_refresh':
+                if result.get('backend') == 'algorithm_static':
+                    if (data.get('static_prior') is not True or not data.get('tf_measurement_ns')
+                            or data.get('disabled_confirmed') is not True):
+                        reasons.append('algorithm_static_handover_not_proven')
+                elif data.get('commands') != [3,0]:
+                    reasons.append('navigation_reset_startup_not_proven')
     stages = {row['stage']: row for row in result.get('stages', [])}
     for label in expected_stages:
         row = stages.get(label, {})

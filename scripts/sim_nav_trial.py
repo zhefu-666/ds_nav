@@ -7,6 +7,7 @@ Nav2 action outcomes, not ground-truth accuracy acceptance (evaluate separately)
 import argparse
 import json
 import math
+import os
 import signal
 from pathlib import Path
 import time
@@ -22,9 +23,11 @@ from std_msgs.msg import Bool, String
 
 
 class Trial(Node):
-    def __init__(self):
+    def __init__(self, algorithm_static=False):
         super().__init__('sim_navigation_trial',
                          parameter_overrides=[Parameter('use_sim_time', value=True)])
+        self.algorithm_static = algorithm_static
+        self.algorithm_ready = False
         self.valid = False
         self.valid_at = -math.inf
         self.control = ''
@@ -39,11 +42,19 @@ class Trial(Node):
         self.create_subscription(String, '/sim/control_status', self.on_control, 10)
         self.create_subscription(String, '/sim/localization_status', self.on_localization_status, 10)
         self.create_subscription(Bool, '/sim/posture_ready', self.on_posture, 10)
-        self.client = ActionClient(self, NavigateToPose, '/navigate_to_pose')
+        endpoint = '/algorithm_sim/navigate_to_pose' if algorithm_static else '/navigate_to_pose'
+        self.client = ActionClient(self, NavigateToPose, endpoint)
+        if algorithm_static:
+            from rclpy.qos import DurabilityPolicy, QoSProfile
+            qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.create_subscription(Bool, '/algorithm_sim/ready', self.on_algorithm_ready, qos)
         self.lifecycle = self.create_client(GetState, '/bt_navigator/get_state')
         self.lifecycle_request = None
         self.lifecycle_request_at = -math.inf
         self.navigator_active = False
+
+    def on_algorithm_ready(self, msg):
+        self.algorithm_ready = msg.data
 
     def active(self):
         # A dropped service reply must not pin the first readiness probe for
@@ -87,11 +98,20 @@ class Trial(Node):
         while rclpy.ok() and time.monotonic() < end:
             rclpy.spin_once(self, timeout_sec=.02)
             if time.monotonic()-last > .1:
-                self.mode.publish(String(data=mode))
+                if not self.algorithm_static or mode == 'disabled':
+                    self.mode.publish(String(data=mode))
                 last = time.monotonic()
             if predicate():
                 return True
         return False
+
+
+class AlgorithmTrial(Trial):
+    def __init__(self):
+        super().__init__(algorithm_static=True)
+
+    def active(self):
+        return self.algorithm_ready
 
 
 def main():
@@ -104,7 +124,11 @@ def main():
     parser.add_argument('--model', choices=['huananhu','low_profile_robot'], default='huananhu')
     parser.add_argument('--cancel-after', type=float, help='bounded cancellation test, wall seconds after acceptance')
     parser.add_argument('--out', required=True)
+    parser.add_argument('--algorithm-static', action='store_true')
     args = parser.parse_args()
+    if args.algorithm_static and (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219')
+                                  or os.environ.get('ROS_LOCALHOST_ONLY') != '1'):
+        parser.error('the algorithm backend requires an isolated simulator domain')
     if args.cancel_after is not None and (not math.isfinite(args.cancel_after) or args.cancel_after <= 0):
         parser.error('--cancel-after must be finite and positive')
     goals = json.loads(Path(args.mission).read_text()) if args.mission else [args.goal]
@@ -113,8 +137,9 @@ def main():
     # JSON may contain integer coordinates; ROS Point setters require float.
     goals = [[float(v) for v in goal] for goal in goals]
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-    node = Trial()
-    result = {'completed':False, 'evaluation_scope':'Nav2 action and safety, not accuracy',
+    node = AlgorithmTrial() if args.algorithm_static else Trial()
+    scope = 'algorithm static action and safety' if args.algorithm_static else 'Nav2 action and safety, not accuracy'
+    result = {'completed':False, 'evaluation_scope':scope,
               'goals':[], 'failure':None}
     handle = None
     sent = None
@@ -201,7 +226,8 @@ def main():
         result['cleanup_errors'] = []
         result['sim_stop_request_ns'] = node.get_clock().now().nanoseconds
         try:
-            node.mode.publish(String(data='disabled'))
+            if not args.algorithm_static or handle is None:
+                node.mode.publish(String(data='disabled'))
             if handle is None and sent is not None:
                 if node.wait(sent.done, 3):
                     handle = sent.result()
@@ -210,11 +236,12 @@ def main():
             if handle is not None and handle.accepted and not result['completed']:
                 result['cancel_requested'] = True
                 cancelled = handle.cancel_goal_async()
-                acknowledged = node.wait(cancelled.done, 3)
+                wait_mode = 'auto' if args.algorithm_static else 'disabled'
+                acknowledged = node.wait(cancelled.done, 3, mode=wait_mode)
                 response = cancelled.result() if acknowledged else None
                 result['cancel_acknowledged'] = bool(response and response.goals_canceling)
                 future = future or handle.get_result_async()
-                if node.wait(future.done, 8):
+                if node.wait(future.done, 8, mode=wait_mode):
                     result['cancel_terminal_status'] = future.result().status
                 else:
                     result['cleanup_errors'].append('cancel_terminal_timeout')
