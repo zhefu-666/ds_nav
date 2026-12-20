@@ -51,3 +51,6 @@ gazebo/
 gz_log/
 *.sdf.bak
 *.world.bak
+
+# Large simulation run artifacts (never track or snapshot)
+artifacts/
