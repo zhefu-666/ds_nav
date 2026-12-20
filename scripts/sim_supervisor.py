@@ -128,9 +128,18 @@ def main():
     if libc.prctl(36, 1, 0, 0, 0) != 0:  # Linux PR_SET_CHILD_SUBREAPER
         raise OSError(ctypes.get_errno(), 'cannot establish simulation ownership')
     owner_pid = os.getppid()
+    interrupted = False
+
+    def request_shutdown(_signum, _frame):
+        nonlocal interrupted
+        interrupted = True
+
+    # exec resets caught signals to SIG_DFL, but preserves a background
+    # runner's SIG_IGN. Install both handlers before spawning the launch.
+    signal.signal(signal.SIGINT, request_shutdown)
+    signal.signal(signal.SIGTERM, request_shutdown)
     child = subprocess.Popen(command, start_new_session=True)
     known = {}
-    interrupted = False
     shutdown_started = None
     report = dict(launch_pid=child.pid, signals=[], remaining=[], shutdown_clean=False)
 
@@ -146,10 +155,6 @@ def main():
                 except ChildProcessError:
                     pass
         return {pid: birth for pid, birth in known.items() if table[pid][2] != 'Z'}
-
-    def request_shutdown(_signum, _frame):
-        nonlocal interrupted
-        interrupted = True
 
     def named_owned_nodes(names):
         for pid, birth in collect().items():
@@ -211,8 +216,6 @@ def main():
         except ProcessLookupError:
             pass
 
-    signal.signal(signal.SIGINT, request_shutdown)
-    signal.signal(signal.SIGTERM, request_shutdown)
     try:
         while True:
             if interrupted and shutdown_started is None:

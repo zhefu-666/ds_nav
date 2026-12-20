@@ -29,9 +29,10 @@ class Overlay:
     safe: np.ndarray
     occupied_cells: int
     observed_occupied: np.ndarray
+    last_occupied_ns: np.ndarray | None = None
 
 
-def fuse(grid, observation, clearance, previous=None):
+def fuse(grid, observation, clearance, previous=None, unknown_clear_ns=2_000_000_000):
     values = np.frombuffer(observation.values, dtype=np.int8)
     if (observation.width <= 0 or observation.height <= 0
             or len(values) != observation.width * observation.height
@@ -40,8 +41,7 @@ def fuse(grid, observation, clearance, previous=None):
                                                            observation.map_yaw))
             or not np.isin(values, (-1, 0, 50, 100)).all()):
         raise ValueError('invalid ROGMap occupancy snapshot')
-    # Prior occupancy persists. A live occupied cell survives unknown or a
-    # sliding-window shift until the live map observes it free or passable.
+    # Apply explicit free, passable and occupied observations immediately.
     matrix = values.reshape(observation.height, observation.width)
     rows, cols = np.nonzero(matrix >= 0)
     occupied = matrix[rows, cols] == 100
@@ -63,12 +63,30 @@ def fuse(grid, observation, clearance, previous=None):
     x, y = mx[inside].astype(np.intp), my[inside].astype(np.intp)
     occupied = occupied[inside]
     observed = np.zeros((height, width), dtype=bool)
+    last_occupied_ns = np.zeros(observed.shape, dtype=np.int64)
     if previous is not None:
         if previous.observed_occupied.shape != observed.shape:
             raise ValueError('live map lattice changed within the same session')
         observed[:] = previous.observed_occupied
+        if previous.last_occupied_ns is None:
+            last_occupied_ns[observed] = previous.stamp_ns
+        else:
+            last_occupied_ns[:] = previous.last_occupied_ns
         observed[y[~occupied], x[~occupied]] = False
+        # Map stale fine-cell centers back into the sliding window. Only an
+        # in-window UNKNOWN can expire a hit; missing coverage retains it.
+        sy, sx = np.nonzero(observed)
+        stale = observation.stamp_ns - last_occupied_ns[sy, sx] >= unknown_clear_ns
+        sy, sx = sy[stale], sx[stale]
+        dx = grid.origin[0] + (sx + .5) * cell - observation.map_origin[0]
+        dy = grid.origin[1] + (sy + .5) * cell - observation.map_origin[1]
+        u = (cosine*dx + sine*dy - observation.origin[0]) / observation.resolution
+        v = (-sine*dx + cosine*dy - observation.origin[1]) / observation.resolution
+        visible = (u >= 0) & (u < observation.width) & (v >= 0) & (v < observation.height)
+        unknown = matrix[v[visible].astype(np.intp), u[visible].astype(np.intp)] == -1
+        observed[sy[visible][unknown], sx[visible][unknown]] = False
     observed[y[occupied], x[occupied]] = True
+    last_occupied_ns[y[occupied], x[occupied]] = observation.stamp_ns
     blocked = observed.reshape(grid.height, subdivision, grid.width, subdivision).any(axis=(1, 3))
     # Prior obstacles have already been inflated. Do not enlarge a prior
     # obstacle just because a matching obstacle was observed in the same cell.
@@ -80,9 +98,10 @@ def fuse(grid, observation, clearance, previous=None):
         safe = grid.safe
     safe.setflags(write=False)
     observed.setflags(write=False)
+    last_occupied_ns.setflags(write=False)
     revision = hashlib.sha256(safe.tobytes()).hexdigest()
     return Overlay(observation.stamp_ns, observation.receipt_wall, revision, safe,
-                   int(np.count_nonzero(blocked)), observed)
+                   int(np.count_nonzero(blocked)), observed, last_occupied_ns)
 
 
 class LiveProjection:

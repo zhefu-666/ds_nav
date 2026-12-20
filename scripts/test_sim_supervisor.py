@@ -11,6 +11,22 @@ from sim_supervisor import owned_processes
 
 
 class SupervisorTests(unittest.TestCase):
+    def test_background_runner_ignored_signals_do_not_reach_launch(self):
+        runner = (
+            'import os, signal, sys; '
+            'signal.signal(signal.SIGINT, signal.SIG_IGN); '
+            'signal.signal(signal.SIGTERM, signal.SIG_IGN); '
+            'os.execv(sys.executable, [sys.executable, *sys.argv[1:]])')
+        probe = (
+            'import signal; '
+            'assert all(signal.getsignal(s) != signal.SIG_IGN '
+            'for s in (signal.SIGINT, signal.SIGTERM))')
+        result = subprocess.run([
+            sys.executable, '-c', runner, str(Path(__file__).with_name('sim_supervisor.py')),
+            '--', sys.executable, '-c', probe,
+        ], capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_pid_reuse_and_unrelated_process_excluded(self):
         table = {10:(1,100,'S'), 20:(10,200,'S'), 30:(20,300,'S'),
                  40:(1,400,'S'), 50:(1,501,'S')}

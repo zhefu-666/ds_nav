@@ -69,7 +69,7 @@ def run(args):
     if args.live_map:
         bag_core_topics.extend(['/cloud_registered_full', '/algorithm_sim/rog_projection'])
     bag_topics = [*bag_core_topics, '/assessment/body_contacts',
-                  '/joint_states', '/algorithm_sim/navigate_to_pose/_action/status']
+                  '/joint_states', '/algorithm_sim/goal_pose', '/algorithm_sim/goal_status']
     if crossing:
         bag_topics.append('/assessment/algorithm_crossing_pose')
     if args.tunnel_goal:
@@ -140,6 +140,7 @@ def run(args):
 
     file_set = [library, profile, cases, *sorted(FRAMEWORK.glob('*.py')),
                 *sorted(FRAMEWORK.glob('*.cpp')), FRAMEWORK / 'CMakeLists.txt',
+                *sorted((ROOT / 'src/simulation_integration/ds_algorithm_compat/include').rglob('*.hpp')),
                 PROFILES_MAP / 'rmul_2027.yaml', PROFILES_MAP / 'rmul_2027.pgm',
                 PROFILES_MAP / 'prior_map.pcd',
                 ROOT / 'src/navigation/minco_controller/src/mpc_solver.cpp',
@@ -230,11 +231,8 @@ def run(args):
     finally:
         for name in ('trial', 'framework', 'recorder', 'map_host', 'bag', 'fixture_truth'):
             close(name)
-        if (not stop and report.get('trial_returncode') == 0
-                and (crossing or any(item.get('obstacle') for item in definition['cases']))
-                and owned['simulation'].poll() is None):
-            # A run with a removed entity can hang on signal-driven Gazebo
-            # teardown. Request a server-owned stop on this run's partition.
+        if not stop and owned.get('simulation') is not None and owned['simulation'].poll() is None:
+            # Ask Gazebo to stop on this run's partition before falling back to signals.
             service = ['ign', 'service', '--service', '/server_control',
                        '--reqtype', 'ignition.msgs.ServerControl',
                        '--reptype', 'ignition.msgs.Boolean',

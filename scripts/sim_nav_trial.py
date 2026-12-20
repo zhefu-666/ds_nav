@@ -13,11 +13,9 @@ from pathlib import Path
 import time
 
 import rclpy
-from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.signals import SignalHandlerOptions
-from nav2_msgs.action import NavigateToPose
 from lifecycle_msgs.srv import GetState
 from std_msgs.msg import Bool, String
 
@@ -42,13 +40,21 @@ class Trial(Node):
         self.create_subscription(String, '/sim/control_status', self.on_control, 10)
         self.create_subscription(String, '/sim/localization_status', self.on_localization_status, 10)
         self.create_subscription(Bool, '/sim/posture_ready', self.on_posture, 10)
-        endpoint = '/algorithm_sim/navigate_to_pose' if algorithm_static else '/navigate_to_pose'
-        self.client = ActionClient(self, NavigateToPose, endpoint)
         if algorithm_static:
+            import sys
             from rclpy.qos import DurabilityPolicy, QoSProfile
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/algorithm_framework/ds_navigation_executor'))
+            from task_protocol import TaskClient, TaskGoal
+            self.client = TaskClient(self)
+            self.goal_type = TaskGoal
             qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(Bool, '/algorithm_sim/ready', self.on_algorithm_ready, qos)
-        self.lifecycle = self.create_client(GetState, '/bt_navigator/get_state')
+        else:
+            from nav2_msgs.action import NavigateToPose
+            from rclpy.action import ActionClient
+            self.client = ActionClient(self, NavigateToPose, '/navigate_to_pose')
+            self.goal_type = NavigateToPose.Goal
+            self.lifecycle = self.create_client(GetState, '/bt_navigator/get_state')
         self.lifecycle_request = None
         self.lifecycle_request_at = -math.inf
         self.navigator_active = False
@@ -167,7 +173,7 @@ def main():
         for position in goals:
             sent = None
             future = None
-            goal = NavigateToPose.Goal()
+            goal = node.goal_type()
             goal.pose.header.frame_id = 'map'
             goal.pose.header.stamp = node.get_clock().now().to_msg()
             goal.pose.pose.position.x, goal.pose.pose.position.y = position[:2]

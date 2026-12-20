@@ -32,9 +32,8 @@ if(DS_ALGO_BUILD_EXTRAS)
   find_package(ament_cmake REQUIRED)
   find_package(rclcpp REQUIRED)
   find_package(rclcpp_lifecycle REQUIRED)
-  find_package(nav2_costmap_2d REQUIRED)
-  find_package(nav2_util REQUIRED)
-  find_package(rog_map REQUIRED)
+  find_package(visualization_msgs REQUIRED)
+  find_package(pcl_conversions REQUIRED)
   find_package(PCL REQUIRED COMPONENTS common io)
   find_package(OpenMP REQUIRED)
   find_package(tf2_ros REQUIRED)
@@ -46,6 +45,7 @@ if(DS_ALGO_BUILD_EXTRAS)
     message(FATAL_ERROR "DS_TDT_ROOT must point to the approved tdt-nav-kit source")
   endif()
   set(rog "${CMAKE_CURRENT_SOURCE_DIR}/../../perception/rog_map")
+  set(compat "${CMAKE_CURRENT_SOURCE_DIR}/../../simulation_integration/ds_algorithm_compat/include")
   add_library(ds_algorithm_sim_search SHARED
     search_native.cpp
     "${planner}/src/smac_search/smac_planner_2d_simple.cpp"
@@ -54,19 +54,24 @@ if(DS_ALGO_BUILD_EXTRAS)
     "${tdt}/yastar.cpp")
   set_target_properties(ds_algorithm_sim_search PROPERTIES CXX_STANDARD 20)
   target_include_directories(ds_algorithm_sim_search PRIVATE
-    "${planner}/include" "${rog}/include" "${tdt}")
+    "${compat}" "${planner}/include" "${rog}/include" "${tdt}")
   # The upstream YAstar header uses std::mutex and std::cout without their headers.
   target_compile_options(ds_algorithm_sim_search PRIVATE "-include" "mutex" "-includeiostream")
   ament_target_dependencies(ds_algorithm_sim_search
-    rclcpp rclcpp_lifecycle nav2_costmap_2d)
+    rclcpp rclcpp_lifecycle)
   target_link_libraries(ds_algorithm_sim_search Eigen3::Eigen)
   target_link_options(ds_algorithm_sim_search PRIVATE -Wl,--no-undefined)
 
-  add_executable(ds_algorithm_sim_map_host map_host.cpp)
-  target_compile_definitions(ds_algorithm_sim_map_host PRIVATE USE_ROS2 ORIGIN_AT_CORNER ROOT_DIR="${rog}/")
-  target_include_directories(ds_algorithm_sim_map_host PRIVATE ${PCL_INCLUDE_DIRS})
-  ament_target_dependencies(ds_algorithm_sim_map_host rclcpp nav2_costmap_2d
-    nav2_util rog_map tf2_ros nav_msgs)
+  # Compile the same sources privately, without the vehicle package's exported dependencies.
+  file(GLOB_RECURSE rog_sources CONFIGURE_DEPENDS "${rog}/src/rog_map/*.cpp"
+    "${rog}/src/rog_map_ros/*.cpp" "${rog}/include/rog_map/rog_map_core/raycaster.cpp")
+  add_executable(ds_algorithm_sim_map_host map_host.cpp ${rog_sources})
+  target_compile_definitions(ds_algorithm_sim_map_host PRIVATE
+    QT_NO_VERSION_TAGGING USE_ROS2 ORIGIN_AT_CORNER ROOT_DIR="${rog}/")
+  target_include_directories(ds_algorithm_sim_map_host PRIVATE
+    "${compat}" "${rog}/include" ${PCL_INCLUDE_DIRS})
+  ament_target_dependencies(ds_algorithm_sim_map_host rclcpp rclcpp_lifecycle
+    tf2_ros nav_msgs visualization_msgs pcl_conversions)
   target_link_libraries(ds_algorithm_sim_map_host Eigen3::Eigen ${PCL_LIBRARIES}
     OpenMP::OpenMP_CXX yaml-cpp)
   target_link_options(ds_algorithm_sim_map_host PRIVATE -Wl,--no-undefined)

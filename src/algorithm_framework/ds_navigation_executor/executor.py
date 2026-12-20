@@ -1,4 +1,4 @@
-"""Standalone simulator navigation host with one action and one command outlet."""
+"""Standalone simulator navigation host with one task interface and one command outlet."""
 import argparse
 import base64
 from dataclasses import dataclass
@@ -7,6 +7,7 @@ import math
 import multiprocessing
 import os
 from pathlib import Path
+import re
 import signal
 import time
 
@@ -15,18 +16,15 @@ import numpy as np
 from geometry_msgs.msg import Twist
 from PIL import Image
 import yaml
-from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import OccupancyGrid, Odometry
 import rclpy
 from scipy.spatial.transform import Rotation
-from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.clock import Clock, ClockType
 from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
-from rclpy.task import Future
 from rclpy.time import Time
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
@@ -34,6 +32,7 @@ from tf2_ros import Buffer, TransformException, TransformListener
 
 from contracts import Request, State, Trajectory, angle_error, body_velocity
 from plugins import Profile, plan_process
+from task_protocol import CANCEL, GOAL, STATUS, cancel_service
 from live_projection import LiveProjection, Projection, trajectory_clear
 
 
@@ -56,11 +55,11 @@ def yaw(q):
 
 @dataclass
 class Task:
-    handle: object
     identifier: str
     target: tuple
-    future: Future
     deadline: float
+    cancel_service: object
+    cancel_requested: bool = False
     phase: str = 'PLANNING'
     settled_at_ns: int = 0
     trajectory: Trajectory | None = None
@@ -177,7 +176,7 @@ class Navigation(Node):
         self.map_revision = None
         self.controller = profile.plugin('controller', profile, library)
         self.epoch, self.task = 0, None
-        self.results = {}
+        self.accepted_ids = set()
         self.base, self.base_at = None, -math.inf
         self.health = {}
         self.mode, self.owned_auto = None, False
@@ -204,11 +203,9 @@ class Navigation(Node):
         self.create_subscription(String, '/sim/control_status',
                                  lambda msg: self.receive_health('gate', msg.data), 10)
         self.create_subscription(String, '/sim/control_mode', self.receive_mode, 10)
-        # NavigateToPose is a simulation client compatibility message. No Nav2 server is used.
-        self.action = ActionServer(
-            self, NavigateToPose, '/algorithm_sim/navigate_to_pose', self.wait_result,
-            goal_callback=self.validate_goal, handle_accepted_callback=self.accept,
-            cancel_callback=lambda _: CancelResponse.ACCEPT)
+        self.goal_status = self.create_publisher(String, STATUS, 32)
+        self.create_subscription(String, GOAL, self.receive_goal, 10)
+        self.create_service(Trigger, CANCEL, self.cancel_goal)
         self.create_service(Trigger, '/algorithm_sim/replan', self.request_replan)
         self.planner = IsolatedPlanner(profile, library, self.grid.version,
                                        self.grid.safe.size if self.live else 0)
@@ -326,46 +323,74 @@ class Navigation(Node):
                 and names('/sim/actuator_cmd_vel') == ['sim_command_gate']
                 and (not self.live or names('/algorithm_sim/rog_projection') == ['ds_sim_rog_map']))
 
-    def validate_goal(self, msg):
-        pose = msg.pose.pose
-        q = pose.orientation
-        p = pose.position
-        initialized = self.healthy(time.monotonic()) and self.planner.ready and self.owns_graph()
-        if (not initialized or msg.pose.header.frame_id != 'map' or msg.behavior_tree
-                or not all(map(math.isfinite, (p.x, p.y, p.z, q.x, q.y, q.z, q.w)))
-                or abs(p.z) > .01 or abs(q.x) > .001 or abs(q.y) > .001
-                or abs(q.z*q.z + q.w*q.w - 1.) > .001 or not self.grid.contains((p.x, p.y))
-                or self.mode in ('manual', 'estop') or (self.mode == 'auto' and not self.owned_auto)):
-            return GoalResponse.REJECT
-        return GoalResponse.ACCEPT
+    def send_status(self, identifier, status, reason):
+        self.goal_status.publish(String(data=json.dumps(
+            dict(goal_id=identifier, status=status, reason=reason))))
 
-    def accept(self, handle):
+    def validate_goal(self, request):
+        if request.get('frame_id') != 'map':
+            raise ValueError('invalid_frame')
+        if request.get('behavior_tree', '') != '':
+            raise ValueError('unsupported_behavior_tree')
+        position, orientation = request.get('position'), request.get('orientation')
+        if (not isinstance(position, list) or len(position) != 3
+                or not isinstance(orientation, list) or len(orientation) != 4
+                or not all(type(v) in (float, int) for v in position + orientation)):
+            raise ValueError('invalid_pose')
+        if not all(map(math.isfinite, position + orientation)):
+            raise ValueError('nonfinite_pose')
+        x, y, z = map(float, position)
+        qx, qy, qz, qw = map(float, orientation)
+        if (abs(z) > .01 or abs(qx) > .001 or abs(qy) > .001
+                or abs(qz*qz + qw*qw - 1.) > .001):
+            raise ValueError('invalid_planar_pose')
+        if not (self.healthy(time.monotonic()) and self.planner.ready and self.owns_graph()):
+            raise ValueError('not_ready')
+        if not self.grid.contains((x, y)):
+            raise ValueError('outside_corridor')
+        if self.mode in ('manual', 'estop') or (self.mode == 'auto' and not self.owned_auto):
+            raise ValueError('control_mode_unavailable')
+        return x, y, math.atan2(2. * (qw*qz + qx*qy), 1. - 2. * (qy*qy + qz*qz))
+
+    def receive_goal(self, msg):
+        identifier = ''
+        try:
+            request = json.loads(msg.data)
+            if not isinstance(request, dict) or not isinstance(request.get('goal_id'), str):
+                raise ValueError('missing_goal_id')
+            identifier = request['goal_id']
+            if not re.fullmatch(r'[a-zA-Z0-9_]{1,64}', identifier):
+                raise ValueError('invalid_goal_id')
+            if identifier in self.accepted_ids:
+                raise ValueError('duplicate_goal_id')
+            target = self.validate_goal(request)
+        except (ValueError, OverflowError, RecursionError) as exc:
+            self.send_status(identifier, 'REJECTED', str(exc))
+            return
+
+        def cancel_this_goal(request, response):
+            return self.cancel_goal(request, response, identifier)
+
+        scoped = self.create_service(Trigger, cancel_service(identifier), cancel_this_goal)
         if self.task is not None:
             self.finish('FAILED', 'preempted', keep_mode=True)
-        pose = handle.request.pose.pose
-        identifier = bytes(handle.goal_id.uuid).hex()
         self.epoch += 1
-        self.task = Task(handle, identifier, (pose.position.x, pose.position.y, yaw(pose.orientation)),
-                         Future(), time.monotonic() + 240.)
-        self.results[identifier] = self.task
-        handle.execute()
+        self.task = Task(identifier, target, time.monotonic() + 240., scoped)
+        self.accepted_ids.add(identifier)
         self.record('accepted', task=identifier, target=self.task.target)
         self.mode, self.owned_auto = 'auto', True
         self.modes.publish(String(data='auto'))
+        self.send_status(identifier, 'ACCEPTED', 'accepted')
 
-    async def wait_result(self, handle):
-        task = self.results[bytes(handle.goal_id.uuid).hex()]
-        try:
-            status = await task.future
-            if status == 'SUCCEEDED':
-                handle.succeed()
-            elif status == 'CANCELED':
-                handle.canceled()
-            else:
-                handle.abort()
-            return NavigateToPose.Result()
-        finally:
-            del self.results[task.identifier]
+    def cancel_goal(self, _request, response, identifier=None):
+        task = self.task
+        if task is None or (identifier is not None and task.identifier != identifier):
+            response.message = 'no_matching_active_goal'
+            return response
+        task.cancel_requested = True
+        response.success = True
+        response.message = task.identifier
+        return response
 
     def publish(self, command=ZERO):
         msg = Twist()
@@ -379,7 +404,8 @@ class Navigation(Node):
         self.epoch += 1
         self.publish()
         self.record('terminal', task=task.identifier, status=status, reason=reason)
-        task.future.set_result(status)
+        self.send_status(task.identifier, status, reason)
+        self.destroy_service(task.cancel_service)
         if self.owned_auto and not keep_mode:
             self.owned_auto, self.mode = False, 'disabled'
             self.modes.publish(String(data='disabled'))
@@ -387,7 +413,7 @@ class Navigation(Node):
     def request_replan(self, _request, response):
         task = self.task
         if (task is None or task.trajectory is None or task.refresh_requested
-                or task.handle.is_cancel_requested or self.planner.pending is not None
+                or task.cancel_requested or self.planner.pending is not None
                 or not self.was_ready):
             response.message = 'no active trajectory available for replacement'
             return response
@@ -440,7 +466,7 @@ class Navigation(Node):
         if task is None or request.epoch != self.epoch or request.task_id != task.identifier:
             self.record('discarded', request=request.request_id, reason='stale_epoch')
             return
-        if task.handle.is_cancel_requested:
+        if task.cancel_requested:
             self.finish('CANCELED', 'cancel_requested')
             return
         now = time.monotonic()
@@ -557,7 +583,7 @@ class Navigation(Node):
         task = self.task
         if task is None:
             return
-        if task.handle.is_cancel_requested:
+        if task.cancel_requested:
             self.finish('CANCELED', 'cancel_requested')
             return
         if not inputs_ready or (not self.planner.ready and task.replacement_deadline is None):
@@ -689,7 +715,6 @@ def main():
             node.planner.close()
             if node.live:
                 node.live.close()
-            node.action.destroy()
             node.destroy_node()
             rclpy.try_shutdown()
 

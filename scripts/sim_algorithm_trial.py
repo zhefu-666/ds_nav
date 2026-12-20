@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send development actions to the independent executor; collect no ground truth."""
+"""Send development goals to the independent executor; collect no ground truth."""
 import argparse
 import json
 import math
@@ -7,19 +7,20 @@ from pathlib import Path
 import os
 import subprocess
 import signal
+import sys
 import time
 
-from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import Twist
-from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import OccupancyGrid
 import rclpy
-from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src/algorithm_framework/ds_navigation_executor'))
+from task_protocol import TaskClient, TaskGoal, TERMINAL
 
 
 def fixture_command(spec, spawn):
@@ -229,7 +230,7 @@ def execute(node, client, cases, report, observe_map=False, framework_pid=None):
             settle = round(obstacle['observe_before_goal_s'] * 1e9)
             wait(lambda: sim_ns() - row['spawn_ns'] >= settle, 20.)
         row['start_ns'] = sim_ns()
-        goal = NavigateToPose.Goal()
+        goal = TaskGoal()
         goal.pose.header.frame_id = 'map'
         goal.pose.header.stamp = node.get_clock().now().to_msg()
         goal.pose.pose.position.x, goal.pose.pose.position.y = x, y
@@ -244,7 +245,7 @@ def execute(node, client, cases, report, observe_map=False, framework_pid=None):
             if expected != 'rejected':
                 break
             continue
-        row['task_id'] = bytes(handle.goal_id.uuid).hex()
+        row['task_id'] = handle.goal_id
         result = handle.get_result_async()
         fault = row.get('fault')
         replan = node.create_client(Trigger, '/algorithm_sim/replan') if fault == 'planner_timeout' else None
@@ -315,9 +316,9 @@ def execute(node, client, cases, report, observe_map=False, framework_pid=None):
             wait(result.done, 5.)
         row['terminal_ns'] = sim_ns()
         row['status'] = {
-            GoalStatus.STATUS_SUCCEEDED: 'succeeded',
-            GoalStatus.STATUS_CANCELED: 'canceled',
-            GoalStatus.STATUS_ABORTED: 'aborted',
+            TERMINAL['SUCCEEDED']: 'succeeded',
+            TERMINAL['CANCELED']: 'canceled',
+            TERMINAL['FAILED']: 'aborted',
         }.get(result.result().status, 'unknown')
         wait(lambda: sim_ns() - row['terminal_ns'] >= 3_300_000_000, 40.)
         row['end_ns'] = sim_ns()
@@ -337,10 +338,10 @@ def main():
     report = {'cases': [], 'error': None}
     rclpy.init()
     node = Node('ds_sim_algorithm_trial', parameter_overrides=[Parameter('use_sim_time', value=True)])
-    client = ActionClient(node, NavigateToPose, '/algorithm_sim/navigate_to_pose')
+    client = TaskClient(node)
     try:
         if not client.wait_for_server(timeout_sec=10.):
-            raise TimeoutError('framework action unavailable')
+            raise TimeoutError('framework task interface unavailable')
         execute(node, client, cases, report, args.observe_map, args.framework_pid)
     except Exception as exc:
         report['error'] = f'{type(exc).__name__}: {exc}'
