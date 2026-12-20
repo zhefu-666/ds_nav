@@ -29,7 +29,8 @@ class Profile:
             'map': {'path', 'reduction', 'clearance_m', 'scene'},
             'limits': {'speed_m_s', 'yaw_rad_s', 'acceleration_m_s2'},
         }
-        if (set(self.data) - {'schema_version', 'name', 'pipeline', 'plugins', *sections}
+        if (set(self.data) - {'schema_version', 'name', 'pipeline', 'plugins', *sections,
+                             'robot_spec', 'low_clearance_zones'}
                 or any(set(self.data[name]) != keys for name, keys in sections.items())):
             raise ValueError('unknown or missing profile field')
         self.map_path = (self.path.parent / self.data['map']['path']).resolve()
@@ -47,12 +48,49 @@ class Profile:
         if not (0 < self.speed <= .3 and 0 < self.yaw_speed <= .5
                 and 0 < self.acceleration <= .3):
             raise ValueError('profile exceeds simulation gate limits')
+        self.robot_spec = None
+        if 'robot_spec' in self.data:
+            path = self.path.parent / self.data['robot_spec']
+            spec = self.robot_spec = yaml.safe_load(path.read_text())
+            if (spec.get('schema_version') != 1 or type(spec.get('holonomic')) is not bool
+                    or not all(math.isfinite(spec[k]) and spec[k] > 0
+                               for k in ('max_vx', 'max_omega', 'max_ax'))
+                    or not math.isfinite(spec['max_vy'])
+                    or not (spec['max_vy'] > 0 if spec['holonomic'] else spec['max_vy'] == 0)):
+                raise ValueError('invalid robot capabilities')
+            radius = spec['envelope']['radius_m']
+            if not (max(math.hypot(x, y) for x, y in spec['footprint']) <= radius <= self.clearance):
+                raise ValueError('map clearance must cover robot envelope')
+            self.speed = min(self.speed, spec['max_vx'])
+            if spec['holonomic']:
+                self.speed = min(self.speed, spec['max_vy'])
+            self.yaw_speed = min(self.yaw_speed, spec['max_omega'])
+            self.acceleration = min(self.acceleration, spec['max_ax'])
+        self.low_clearance_zones = self.data.get('low_clearance_zones', [])
+        if not isinstance(self.low_clearance_zones, list):
+            raise ValueError('expected a list of low clearance zones')
+        for zone in self.low_clearance_zones:
+            if (not isinstance(zone, dict)
+                    or set(zone) != {'x_min', 'x_max', 'y_min', 'y_max', 'target_height_m'}
+                    or not all(type(v) in (int, float) and math.isfinite(v) for v in zone.values())
+                    or zone['x_min'] >= zone['x_max'] or zone['y_min'] >= zone['y_max']
+                    or not self.robot_spec or 'crouch_height_m' not in self.robot_spec
+                    or not self.robot_spec['crouch_height_m'] <= zone['target_height_m']
+                    < self.robot_spec['stand_height_m']):
+                raise ValueError('invalid low clearance zone')
 
     def plugin(self, role, *args):
         name = self.data['plugins'][role]
         module, symbol = name.split(':')
         implementation = getattr(import_module(module), symbol)
-        return implementation(*args)
+        plugin = implementation(*args)
+        if role == 'controller':
+            if (self.robot_spec and not self.robot_spec['holonomic']
+                    and not getattr(plugin, 'nonholonomic', False)):
+                raise ValueError('controller does not enforce non-holonomic motion')
+            if self.low_clearance_zones and not hasattr(plugin, 'target_height'):
+                raise ValueError('controller does not support height scheduling')
+        return plugin
 
     def grid(self):
         return Grid(self.map_path, self.grid_factor, self.clearance, self.scene)
@@ -86,7 +124,16 @@ class Minco:
                 raise TimeoutError
             yaw_a = start_yaw if index == 0 else goal_yaw
             d = math.dist(a, b)
-            duration = max(.25, 1.875 * d / self.profile.speed,
+            speed = self.profile.speed
+            if self.profile.low_clearance_zones:
+                from wheel_legged import intersects
+                spec = self.profile.robot_spec
+                # Time the whole affected rest-to-rest segment at its lowest speed.
+                if any(intersects(zone, *a, b[0] - a[0], b[1] - a[1],
+                                  spec['pre_crouch_distance_m'])
+                       for zone in self.profile.low_clearance_zones):
+                    speed *= spec['crouch_speed_scale']
+            duration = max(.25, 1.875 * d / speed,
                            math.sqrt(5.78 * d / self.profile.acceleration),
                            1.875 * abs(goal_yaw - yaw_a) / self.profile.yaw_speed)
             start, end = np.array([*a, yaw_a]), np.array([*b, goal_yaw])
@@ -94,11 +141,18 @@ class Minco:
             if not self.native.segment(start, end, duration, coefficients):
                 raise ValueError('MINCO segment solver failed')
             t = np.linspace(0., duration, math.ceil(duration / .05) + 1)[index > 0:]
-            position = np.polynomial.polynomial.polyval(t, coefficients).T
+            phase, rate, ramp = t, 1., 0.
+            if self.profile.data['plugins']['controller'] == 'wheel_legged:WheelLeggedTracker':
+                from wheel_legged import segment_clock
+                t, phase, rate, ramp = segment_clock(duration, start, end, speed, self.profile, index)
+            position = np.polynomial.polynomial.polyval(phase, coefficients).T
             derivative = np.polynomial.polynomial.polyder(coefficients, axis=0)
-            velocity = np.polynomial.polynomial.polyval(t, derivative).T
+            velocity = np.polynomial.polynomial.polyval(phase, derivative).T
             second = np.polynomial.polynomial.polyder(derivative, axis=0)
-            acceleration = np.polynomial.polynomial.polyval(t, second).T
+            acceleration = np.polynomial.polynomial.polyval(phase, second).T
+            if phase is not t:
+                acceleration = acceleration * rate**2 + velocity * ramp
+                velocity = velocity * rate
             # Restore the exact endpoint and derivative constraints of the
             # spline before occupancy checks at cell boundaries.
             position[-1], velocity[-1], acceleration[-1] = end, 0., 0.

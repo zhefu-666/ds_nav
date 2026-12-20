@@ -26,7 +26,7 @@ from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
 from rclpy.time import Time
-from std_msgs.msg import Bool, String
+from std_msgs.msg import Bool, Float64, String
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
@@ -175,6 +175,10 @@ class Navigation(Node):
         self.live = LiveProjection(self.grid, profile.clearance) if live_projection else None
         self.map_revision = None
         self.controller = profile.plugin('controller', profile, library)
+        self.height_pub = None
+        if hasattr(self.controller, 'target_height'):
+            self.height_pub = self.create_publisher(Float64, '/algorithm_sim/target_height', 1)
+            self.height_phase = None
         self.epoch, self.task = 0, None
         self.accepted_ids = set()
         self.base, self.base_at = None, -math.inf
@@ -319,6 +323,12 @@ class Navigation(Node):
     def owns_graph(self):
         def names(topic):
             return [endpoint.node_name for endpoint in self.get_publishers_info_by_topic(topic)]
+        if self.height_pub is not None:
+            # A legacy posture publisher alone cannot acknowledge telescoping legs.
+            legs = names('/sim/leg_height')
+            if (len(legs) != 1 or names('/sim/posture_ready') != legs
+                    or names('/algorithm_sim/target_height') != [self.get_name()]):
+                return False
         return (names('/sim/auto_cmd_vel') == [self.get_name()]
                 and names('/sim/actuator_cmd_vel') == ['sim_command_gate']
                 and (not self.live or names('/algorithm_sim/rog_projection') == ['ds_sim_rog_map']))
@@ -393,9 +403,23 @@ class Navigation(Node):
         return response
 
     def publish(self, command=ZERO):
+        if command is ZERO and hasattr(self.controller, 'reset_motion'):
+            self.controller.reset_motion()
         msg = Twist()
         msg.linear.x, msg.linear.y, msg.angular.z = map(float, command)
         self.commands.publish(msg)
+
+    def publish_height(self):
+        height = float(self.controller.target_height)
+        goal = float(getattr(self.controller, 'height_goal', height))
+        if not math.isfinite(height) or not math.isfinite(goal):
+            raise ValueError('invalid height command')
+        self.height_pub.publish(Float64(data=height))
+        phase = (goal, math.isclose(height, goal, abs_tol=1e-8))
+        if phase != self.height_phase:
+            self.record('height_transition', target_height_m=height, goal_m=goal,
+                        reference_settled=phase[1])
+            self.height_phase = phase
 
     def finish(self, status, reason, keep_mode=False):
         task, self.task = self.task, None
@@ -641,6 +665,9 @@ class Navigation(Node):
             # If expiry arrives while already braking, confirm rest with zero
             # commands only. The motion lease itself is never refreshed.
             task.terminal_brake_ns = task.terminal_brake_ns or stamp
+            if getattr(self, 'height_pub', None) is not None and hasattr(self.controller, 'schedule'):
+                self.controller.schedule(state, 0, stamp)
+                self.publish_height()
             self.publish()
             if math.hypot(state.vx, state.vy) <= .025 and abs(state.omega) <= .04:
                 task.settled_at_ns = task.settled_at_ns or stamp
@@ -660,6 +687,8 @@ class Navigation(Node):
             self.submit_plan(task, state, state_ns, now)
         try:
             command = self.controller.compute(state, trajectory, stamp)
+            if self.height_pub is not None:
+                self.publish_height()
             if final and position_close:
                 # Finish heading independently once the position requirement is met.
                 # Tiny translation commands can consume roller traction without moving the base.
@@ -670,14 +699,23 @@ class Navigation(Node):
                     rotation = math.copysign(max(abs(rotation), TERMINAL_YAW_BREAKAWAY), heading_error)
                 command = (0., 0., rotation)
             # Reject commands moving farther into a blocked region of the frozen prior.
-            ahead = state.x + .25 * command[0], state.y + .25 * command[1]
+            if getattr(self.controller, 'nonholonomic', False):
+                # Keep the guard in map coordinates and the actuator exactly lateral-free.
+                if command[1] != 0.:
+                    raise ValueError('non-holonomic lateral command')
+                output = body_velocity(command, 0., self.profile.speed, self.profile.yaw_speed)
+                ahead = (state.x + .25 * output[0] * math.cos(state.yaw),
+                         state.y + .25 * output[0] * math.sin(state.yaw))
+            else:
+                ahead = state.x + .25 * command[0], state.y + .25 * command[1]
+                output = body_velocity(command, state.yaw, self.profile.speed, self.profile.yaw_speed)
             if not self.active_grid.line_clear(state[:2], ahead):
                 if self.live:
                     self.hold_for_clearance(self.map_revision, 'new_occupancy_in_command_horizon')
                 else:
                     self.finish('FAILED', 'command_leaves_corridor')
                 return
-            self.publish(body_velocity(command, state.yaw, self.profile.speed, self.profile.yaw_speed))
+            self.publish(output)
         except ValueError as exc:
             self.finish('FAILED', str(exc))
 
