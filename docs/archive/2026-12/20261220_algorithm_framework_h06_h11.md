@@ -49,7 +49,7 @@
 
 ## 5. 二次加固与正式矩阵补跑结果（2026-12-20 05:01–05:28）
 
-- **Codex 统一关停修复**：`scripts/sim_algorithm_run.py:234` 扩展 `/server_control stop: true` 至全部场景（31/31 pytest 通过，详见 `docs/ai_refactor_records/20261220_gazebo_clean_stop.md`）。
+- **Codex 统一关停修复**：`scripts/sim_algorithm_run.py:234` 扩展 `/server_control stop: true` 至全部场景（31/31 pytest 通过，详见 `docs/archive/2026-12/20261220_gazebo_clean_stop.md`）。
 - **H08 动态障碍正式补跑（同哈希汇总 `artifacts/algorithm_framework_20261220/h08_dynamic_formal_10_samehash.json`）**：
   - `h08_clean_crossing_01`–`05`（5/5）与 `h08_clean_block_release_01`–`05`（5/5）全部顶层 **`passed=True, reasons=[]`**（10/10 业务与关停满分，其中 `01` 为关停补丁前哈希，`02`–`05` 为补丁后同一哈希）。
   - 为统一 10 轮同哈希而补跑的 `h08_clean_crossing_06` 与 `h08_clean_block_release_06`：动态障碍业务用例均通过，但顶层偶发 `launch_escalated_shutdown`（已如实保留在分母中，同哈希 10 轮官方汇总为 `crossing: 4/5, blocked_release: 4/5`）。

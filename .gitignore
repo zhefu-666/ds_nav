@@ -23,7 +23,25 @@ build-*/
 .agents/
 .codex/
 .claude/
+# Local docs stay private. Only previously tracked records follow their archive paths.
 docs/
+!/docs/
+/docs/*
+!/docs/archive/
+/docs/archive/*
+!/docs/archive/2026-11/
+!/docs/archive/2026-12/
+/docs/archive/2026-11/*
+/docs/archive/2026-12/*
+!/docs/archive/2026-11/PROJECT_STATUS_1114.md
+!/docs/archive/2026-11/20261110_workspace_cleanup.md
+!/docs/archive/2026-11/20261128_west_navigation_resume.md
+!/docs/archive/2026-11/20261129_simulation_summary.md
+!/docs/archive/2026-12/20261220_algorithm_framework_h06_h11.md
+!/docs/archive/2026-12/20261220_gazebo_clean_stop.md
+!/docs/archive/2026-12/20261220_h11_executor_h10_shutdown.md
+!/docs/archive/2026-12/20261220_wheel_legged_profile_f.md
+!/docs/archive/2026-12/20261220_wheel_legged_rm_arena.md
 paper/
 paper_revision_outputs/
 latex_article_final/

@@ -12,7 +12,7 @@
 
 ## 2026-11-12 可靠性修复说明
 
-历史套件结论保留如下；当前源码新增了独立接触状态与证据门槛、监督器后代清理，以及隧道预测约束启用边界修补。**历史450文件哈希一致的核对结论只适用于此前核对时点，不能视为当前修补版验收。** 本轮状态NEEDS_FIX，详见[修复记录](../ai_refactor_records/20261112_simulation_reliability_closure.md)。
+历史套件结论保留如下；当前源码新增了独立接触状态与证据门槛、监督器后代清理，以及隧道预测约束启用边界修补。**历史450文件哈希一致的核对结论只适用于此前核对时点，不能视为当前修补版验收。** 本轮状态NEEDS_FIX，详见[修复记录](../archive/2026-11/20261112_simulation_reliability_closure.md)。
 
 新运行必须保存监督器退出报告：`python3 scripts/sim_supervisor.py --shutdown-report NEW_RUN/shutdown.json -- COMMAND ...`。仅从新实例取得周期`/assessment/body_contact_status`和实测关节，禁止对旧记录补造心跳。
 
