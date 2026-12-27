@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from rmul.conditions import PROFILES
+from rmul.conditions import DEFAULT_RACE, DEFAULT_REALISM, add_environment_args, resolve_environment
 from rmul.rules_2027 import TEAMS, other
 # Re-export the original policy API for existing training and evaluation clients.
 from rmul.team_policy import (ACTIONS, AGENTS, FEATURES, FEATURES_V2, PERIOD, VERSION,
@@ -13,13 +13,14 @@ from rmul.team_policy import (ACTIONS, AGENTS, FEATURES, FEATURES_V2, PERIOD, VE
 
 class TeamEnv:
     """Fixed-order six-agent decisions with 20 referee ticks per action and variable terminal length."""
-    def __init__(self, realism='ideal', rfid_height_mm=None):
+    def __init__(self, realism=DEFAULT_REALISM, rfid_height_mm=None, *, race=DEFAULT_RACE):
+        self.race = race
         self.realism = realism
         self.rfid_height_mm = rfid_height_mm
 
     def reset(self, seed):
         from rmul.arena import Arena
-        self.arena = Arena(seed=seed, race=True, realism=self.realism, rfid_height_mm=self.rfid_height_mm)
+        self.arena = Arena(seed=seed, race=self.race, realism=self.realism, rfid_height_mm=self.rfid_height_mm)
         return self.observe()
 
     def observe(self):
@@ -52,15 +53,15 @@ class TeamEnv:
 def evaluate_match(job):
     """Deterministic deployment, with no PPO exploration or gradient updates."""
     from rmul.arena import Arena
-    path, opponent, seed, side, realism = job
+    path, opponent, seed, side, realism, race, rfid_height_mm = job
     teams = {side: path}
     if opponent:
         teams[other(side)] = opponent
-    arena = Arena(seed=seed, race=True, teams=teams, realism=realism)
+    arena = Arena(seed=seed, race=race, teams=teams, realism=realism, rfid_height_mm=rfid_height_mm)
     g = arena.game
     while not g.winner:
         arena.step()
-    return dict(seed=seed, side=side, ticks=g.tick, winner=g.winner, control=g.control,
+    return dict(seed=seed, side=side, profile=arena.profile, ticks=g.tick, winner=g.winner, control=g.control,
                 margin=g.control[side]-g.control[other(side)])
 
 
@@ -71,13 +72,14 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser(description='Evaluate a six-robot team actor on both sides, headless.')
     parser.add_argument('--policy', required=True, type=Path)
-    parser.add_argument('--realism', choices=PROFILES, default='ideal')
+    add_environment_args(parser)
     parser.add_argument('--opponent', type=Path, help='omit for scripted tactics')
     parser.add_argument('--seed', type=int, default=201, help='first paired match seed')
     parser.add_argument('--pairs', type=int, default=24)
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--output', type=Path, required=True, help='new JSON file')
     args = parser.parse_args()
+    resolve_environment(parser, args)
     if args.pairs < 1 or args.workers < 1 or args.output.exists():
         parser.error('expected positive pairs/workers and a fresh output file')
     hashes = {}
@@ -85,7 +87,7 @@ if __name__ == '__main__':
         if path:
             TeamPolicy.load(path)
             hashes[key] = hashlib.sha256(path.read_bytes()).hexdigest()
-    jobs = [(args.policy, args.opponent, seed, side, args.realism)
+    jobs = [(args.policy, args.opponent, seed, side, args.realism, args.race, args.rfid_height_mm)
             for seed in range(args.seed, args.seed+args.pairs) for side in TEAMS]
     with ProcessPoolExecutor(max_workers=min(args.workers, len(jobs))) as pool:
         rows = list(pool.map(evaluate_match, jobs))
@@ -95,5 +97,6 @@ if __name__ == '__main__':
                    mean_margin=sum(r['margin'] for r in rows)/len(rows))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('x') as out:
-        json.dump(dict(realism=args.realism, summary=summary, sha256=hashes, matches=rows), out, indent=2)
+        json.dump(dict(realism=args.realism, race=args.race, rfid_height_mm=args.rfid_height_mm,
+                       summary=summary, sha256=hashes, matches=rows), out, indent=2)
     print(json.dumps(summary))

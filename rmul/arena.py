@@ -14,7 +14,7 @@ from rmul.rules_2027 import BENCH, END, HZ, League, START, SUPPLY, TEAMS, ZONES,
 from rmul.tactics import ROOT
 from rmul.field import BOXES, field_report, overview, passable
 from rmul.match import prepare, scenarios, series_result, export_wire
-from rmul.conditions import Conditions, PROFILES
+from rmul.conditions import Conditions, add_environment_args, resolve_environment
 from rmul.control import Operator, autonomous
 from rmul.team_policy import ACTIONS, AGENTS, PERIOD, VERSION_V2, TeamPolicy, inputs
 from learning.decision_interface import INTENTS, ScriptedOrOnnxRlPolicy, TacticalObservation
@@ -169,7 +169,10 @@ class Arena:
         self.fire_counts = {n: Counter() for n in self.game.units}
         self.gimbal = dict.fromkeys(self.game.units, (0., 0.))
         self.next_fire = dict.fromkeys(self.paths, 0)
+        self.feed_due = {}
         self.velocity = dict.fromkeys(self.paths, (0., 0., 0.))
+        self.actual_vel = dict.fromkeys(self.paths, (0., 0.))  # world frame, m/s
+        self.accel_watts = dict.fromkeys(self.paths, 0.)
         self.aim = dict.fromkeys(self.paths, (0., 0.))
         self.intents = {}
         self.max_displacement = dict.fromkeys(self.paths, 0.)
@@ -316,11 +319,19 @@ class Arena:
         muzzle = tuple(x+BARREL*d for x,d in zip(base,axis))
         if not clear(base, muzzle):
             return 'blocked'
-        if not g.launch(u, u.limit):
+        speed = u.limit
+        if self.conditions:
+            delay = self.conditions.cfg.get('feed_delay_ticks', 0)
+            if delay and g.tick < self.feed_due.setdefault(name, g.tick + delay):
+                return 'feeding'
+            self.feed_due.pop(name, None)
+            pitch, speed = self.conditions.scatter(name, pitch, speed)
+            cp = math.cos(pitch)
+        if not g.launch(u, speed):
             return 'disabled'
         self.next_fire[name] = g.tick + 8
         angle += self.rng.gauss(0., .006)
-        velocity = tuple(u.limit*d for d in (cp*math.cos(angle), cp*math.sin(angle), math.sin(pitch)))
+        velocity = tuple(speed*d for d in (cp*math.cos(angle), cp*math.sin(angle), math.sin(pitch)))
         self.flight.append((u, muzzle, velocity))
         return 'fired'
 
@@ -413,20 +424,44 @@ class Arena:
             elif intent in ('stop', 'handoff'):
                 state = 'idle'
             else:
-                state = self.shoot(u, view) if trigger else 'idle'
+                state = self.shoot(u, view) if trigger or name in self.feed_due else 'idle'
+            if state != 'feeding':
+                self.feed_due.pop(name, None)
             self.fire_state[name] = state
             self.fire_counts[name][state] += 1
+        cfg = self.conditions.cfg if self.conditions and measured is None else {}
+        inertia = 'accel_max' in cfg
         if measured is None:
             for name, u in g.units.items():
                 if self.race and u.wheel_legged:
                     u.compression = .38-self.leg_height[name]
                 vx, vy, omega = self.velocity[name]
                 x, y, yaw = u.pose
-                end = (x+(vx*math.cos(yaw)-vy*math.sin(yaw))/HZ, y+(vx*math.sin(yaw)+vy*math.cos(yaw))/HZ)
+                wx, wy = vx*math.cos(yaw)-vy*math.sin(yaw), vx*math.sin(yaw)+vy*math.cos(yaw)
+                if inertia:
+                    ox, oy = self.actual_vel[name]
+                    grip = 1 - cfg.get('slip_ratio', 0.)
+                    dx, dy = wx*grip-ox, wy*grip-oy
+                    limit = cfg['accel_max']
+                    if ox*dx + oy*dy < 0:
+                        limit = cfg.get('brake_max', limit)
+                    scale = min(1., limit/HZ/max(math.hypot(dx, dy), 1e-12))
+                    nx, ny = ox+dx*scale, oy+dy*scale
+                    # Integrate the mean speed even when braking to rest in one tick.
+                    wx, wy = (ox+nx)/2, (oy+ny)/2
+                    if not u.active_robot or g.tick < u.chassis_until:
+                        wx = wy = nx = ny = omega = 0.
+                end = (x+wx/HZ, y+wy/HZ)
                 height = self.leg_height[name] if self.race else .20 if crouch(u) else .38
                 if passable(end, height) and not inside(end, SUPPLY[other(u.team)], .22) and all(
                         v is u or math.dist(end, v.pose[:2]) >= .52 for v in g.units.values()):
                     u.pose = (*end, math.remainder(yaw+omega/HZ, math.tau))
+                elif inertia:
+                    nx = ny = 0.
+                if inertia:
+                    self.actual_vel[name] = nx, ny
+                    # Average two 50 ms samples for the 10 Hz referee wattmeter.
+                    self.accel_watts[name] += .5 * cfg.get('accel_power', 0.) * HZ * math.hypot(nx-ox, ny-oy)
         for name, u in g.units.items():
             self.max_displacement[name] = max(self.max_displacement[name],
                 math.dist(u.pose[:2], mirror(START[u.slot][:2], u.team)))
@@ -435,7 +470,14 @@ class Arena:
         if (g.tick+1) % 2 == 0:
             for name,u in g.units.items():
                 vx, vy, wz = self.velocity[name]
-                watts[name] = 8 + (58 if u.wheel_legged else 700)*(vx*vx+vy*vy) + 8*wz*wz
+                if inertia:
+                    vx, vy = self.actual_vel[name]
+                drive = (58 if u.wheel_legged else 700)*(vx*vx+vy*vy)
+                watts[name] = 8 + drive + 8*wz*wz
+                if inertia:
+                    # The planar backend approximates grade/drag as a fraction of drive power.
+                    watts[name] += drive * cfg.get('slope_drag', 0.) + self.accel_watts[name]
+                    self.accel_watts[name] = 0.
         g.step(self.impacts(), watts)
         if self.conditions:
             self.conditions.advance(g)
@@ -543,12 +585,10 @@ def main():
     parser.add_argument('--duration', type=int, default=300, help='shorter runs are unfinished probes')
     parser.add_argument('--gazebo', action='store_true')
     parser.add_argument('--nominal', action='store_true', help='headless sentry speed envelope from wheel_legged_v1.yaml')
-    parser.add_argument('--race', action='store_true', help='use the wheel-leg speed limits for both slot 7 robots')
+    add_environment_args(parser)
     parser.add_argument('--autonomy', action='store_true', help='role decisions on seats without weights')
     parser.add_argument('--robot-policy', action='append', default=[], metavar='ROBOT=JSON',
                         help='override one robot with a 3v3 actor, repeat for additional robots')
-    parser.add_argument('--realism', choices=PROFILES, default='league')
-    parser.add_argument('--rfid-height-mm', type=float, help='enable staggered card grid with reader height 0..100 mm')
     control = parser.add_mutually_exclusive_group()
     control.add_argument('--keyboard', action='store_true', help='live single-seat control in a terminal')
     control.add_argument('--control-script', type=Path, help='replay a controls.json file')
@@ -561,8 +601,7 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.duration <= END//HZ:
         parser.error('duration must be 1..300 seconds')
-    if args.rfid_height_mm is not None and not 0 <= args.rfid_height_mm <= 100:
-        parser.error('RFID height must be 0..100 mm')
+    resolve_environment(parser, args)
     policies = {t: getattr(args, t+'_policy_path') for t in TEAMS if getattr(args, t+'_policy_path')}
     if args.nominal and (args.gazebo or args.race):
         parser.error('--nominal is limited to headless simulations')
@@ -614,7 +653,7 @@ def main():
             else:
                 result = record(arena, out, args.duration*HZ)
         result.update(roster='dual_sentry', seed=seed, backend='fortress' if args.gazebo else 'kinematic',
-                      nominal=args.nominal, race=args.race, practice=args.practice, autonomy=autonomy,
+                      requested_realism=args.realism, nominal=args.nominal, race=args.race, practice=args.practice, autonomy=autonomy,
                       timeout_remaining=remaining.copy(), serial_frames=export_wire(out,arena),
                       robot_sha256={n: hashlib.sha256(p.read_bytes()).hexdigest() for n,p in robots.items()},
                       policy_sha256={t: hashlib.sha256(p.read_bytes()).hexdigest() for t,p in policies.items()},

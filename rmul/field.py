@@ -71,6 +71,16 @@ def tunnel_layers(sign):
     return tuple(levels)
 
 
+def tunnel_clearance_m(point, height):
+    """Signed headroom at the robot centre, without passable's footprint margin."""
+    x, y = point[:2]
+    for ((left,right),(bottom,top),(low,_)), is_roof in OBSTACLES:
+        if is_roof and left <= x <= right and bottom <= y <= top:
+            _, floor, ceiling, _ = tunnel_layers(1 if x < 0 else -1)
+            return min(low, ceiling) - (height + floor)
+    return None
+
+
 def passable(point, height):
     """Conservative 2-D footprint around the compact 320 x 260 mm chassis."""
     x, y = point

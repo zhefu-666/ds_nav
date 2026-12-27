@@ -1,4 +1,5 @@
 """Seeded tactical observation and device disturbances, isolated from referee truth."""
+import argparse
 from collections import Counter
 from functools import lru_cache
 import math
@@ -9,8 +10,27 @@ import yaml
 
 from rmul.rules_2027 import HZ, SLOTS, TEAMS, other
 
+DEFAULT_REALISM = 'league'
+DEFAULT_RACE = True
 PROFILES = ('ideal', 'normal', 'stress', 'mixed', 'league', 'poor_link')
 EXTRA = ('camera_ok', 'pose_sigma', 'comm_age', 'link_ok', 'traction', 'drive_ok', 'feed_ok', 'energy')
+
+
+def add_environment_args(parser):
+    """Shared 3v3 options. Resolve defaults after parsing duel and nominal modes."""
+    parser.add_argument('--realism', choices=PROFILES, help='3v3 preset (default: league)')
+    parser.add_argument('--race', action=argparse.BooleanOptionalAction,
+                        help='3v3 wheel-leg race limits (default: enabled)')
+    parser.add_argument('--rfid-height-mm', type=float, help='3v3 reader height, 0..100 mm (default: off)')
+
+
+def resolve_environment(parser, args):
+    if args.rfid_height_mm is not None and not 0 <= args.rfid_height_mm <= 100:
+        parser.error('RFID height must be 0..100 mm')
+    if args.realism is None:
+        args.realism = DEFAULT_REALISM
+    if args.race is None:
+        args.race = DEFAULT_RACE and not getattr(args, 'nominal', False)
 
 
 @lru_cache(maxsize=1)
@@ -38,7 +58,11 @@ class Conditions:
         rng = random.Random(f'rmul-conditions-{seed}')
         self.profile = rng.choice(('normal','stress')) if profile == 'mixed' else profile
         self.cfg = presets()[self.profile]
+        if any(k.startswith('rfid_') for k in self.cfg):
+            game.configure_rfid(round(HZ / self.cfg.get('rfid_hz', HZ)), self.cfg.get('rfid_loss', 0.),
+                                self.cfg.get('rfid_speed_gain', 0.), self.cfg.get('rfid_angle_gain', 0.), seed)
         self.rng = {n: random.Random(f'{seed}:{n}:link') for n in game.units}
+        self.shot_rng = {n: random.Random(f'{seed}:{n}:shot') for n in game.units}
         self.traction = {n: rng.uniform(*self.cfg['traction']) for n in game.units}
         self.until = {n: dict.fromkeys(('drive','feed','link'), 0) for n in game.units}
         self.pending = {n: [] for n in game.units}
@@ -47,6 +71,14 @@ class Conditions:
         self.noise = {}
         self.stamps = {n: [-HZ]*3 for n in game.units}
         self.advance(game)
+
+    def scatter(self, name, pitch, speed):
+        rng = self.shot_rng[name]
+        pitch = rng.gauss(pitch, self.cfg.get('pitch_sigma', 0.))
+        # The nominal input is the upper bound for ordinary simulated shots.
+        # Reflect the error instead of clipping half the samples to identical speeds.
+        loss = abs(rng.gauss(0., self.cfg.get('speed_sigma', 0.)))
+        return pitch, speed - loss
 
     def advance(self, g):
         """Update once per tick. Reading a policy input never resamples it."""

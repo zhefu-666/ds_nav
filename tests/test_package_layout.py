@@ -13,7 +13,7 @@ import sys
 from learning.duel_env import RmulRlEnv
 from learning.team_env import TeamEnv
 assert len(RmulRlEnv().observations) == 2
-assert TeamEnv().reset(27)[0].shape == (6, 37)
+assert TeamEnv().reset(27)[0].shape == (6, 45)
 assert {'torch', 'rclpy', 'learning.ppo', 'rmul.gazebo_backend'}.isdisjoint(sys.modules)
 """
     subprocess.run([sys.executable, '-B', '-c', code], cwd=ROOT, check=True, timeout=30)

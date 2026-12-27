@@ -2,6 +2,7 @@
 from collections import Counter
 from dataclasses import dataclass, field
 import math
+import random
 import struct
 
 TEAMS = ('red', 'blue')
@@ -23,6 +24,27 @@ START = {1: (-5.5, 4.18, -math.pi/2), 3: (-4.55, 3.42, -math.pi/2), 7: (-4., 4.4
 def inside(pose, rect, margin=0.):
     x, y, w, h = rect
     return abs(pose[0]-x) <= w/2 + margin and abs(pose[1]-y) <= h/2 + margin
+
+
+def attitude_height_margin_m(pitch_rad, roll_rad):
+    return 0.16 * abs(math.sin(pitch_rad)) + 0.13 * abs(math.sin(roll_rad))
+
+
+def rfid_drop_probability(base_loss, speed_m_s=0.0, heading_offset_rad=0.0,
+                          speed_gain=0.0, angle_gain=0.0):
+    return max(0.0, min(0.95, base_loss + speed_gain * abs(speed_m_s)
+                        + angle_gain * abs(math.sin(heading_offset_rad))))
+
+
+def effective_rfid_height_mm(u, base_height_mm):
+    if base_height_mm is None:
+        return None
+    if not u.wheel_legged or u.compression is None:
+        return base_height_mm
+    # Approximate reader travel linearly, keeping the folded head above ground.
+    ratio = max(0.0, min(1.0, u.compression / 0.18))
+    min_h = max(15.0, base_height_mm * 0.5)
+    return base_height_mm + ratio * (min_h - base_height_mm)
 
 
 def reads_card(pose, rect, height_mm):
@@ -101,6 +123,10 @@ class Unit:
     coupled: bool = False
     watts: float = 0.
     heading: float = 0.
+    roof_clearance_m: float | None = None
+    roof_contact_ticks: int = 0
+    pitch_rad: float = 0.0
+    roll_rad: float = 0.0
 
     @property
     def active_robot(self):
@@ -131,7 +157,8 @@ class Unit:
 
 
 class League:
-    def __init__(self, loadouts=None, rfid_height_mm=None):
+    def __init__(self, loadouts=None, rfid_height_mm=None, *, rfid_period_ticks=1,
+                 rfid_loss=0.0, rfid_speed_gain=0.0, rfid_angle_gain=0.0, rfid_seed=0):
         if rfid_height_mm is not None and not 0 <= rfid_height_mm <= 100:
             raise ValueError('RFID height must be 0..100 mm')
         self.rfid_height_mm = rfid_height_mm
@@ -160,22 +187,67 @@ class League:
         self.winner = None
         self.reason = None
         self.events = []
+        self.configure_rfid(rfid_period_ticks, rfid_loss, rfid_speed_gain, rfid_angle_gain, rfid_seed)
+
+    def configure_rfid(self, period_ticks, loss, speed_gain, angle_gain, seed):
+        self.rfid_period_ticks = max(1, int(period_ticks))
+        self.rfid_loss = loss
+        self.rfid_speed_gain = speed_gain
+        self.rfid_angle_gain = angle_gain
+        self._rfid_rng = random.Random(f'rmul-rfid-{seed}') if loss or speed_gain or angle_gain else None
+        if self._rfid_rng is not None:
+            self._rfid_tick = self.tick - 1
+            self._rfid_positions = {n: u.pose[:2] for n, u in self.units.items()}
+        # Conditions selects the preset after League has already read the spawn cards.
+        if self.tick == 0:
+            for u in self.units.values():
+                u.active.clear()
+                u.last_card = ('', -1000)
         self.refresh()
+
+    def _rfid_missed(self, u):
+        if self.tick % self.rfid_period_ticks:
+            return True
+        if self._rfid_rng is None:
+            return False
+        # Relative to chassis yaw, with no directional penalty at rest.
+        x, y, yaw = u.pose
+        px, py = self._rfid_previous[u.name]
+        dx, dy = x-px, y-py
+        speed = math.hypot(dx, dy) * HZ / self._rfid_elapsed
+        offset = math.atan2(dy, dx) - yaw if speed else 0.
+        return self._rfid_draw[u.name] < rfid_drop_probability(
+            self.rfid_loss, speed, offset, self.rfid_speed_gain, self.rfid_angle_gain)
 
     def refresh(self):
         """Raw card detection and the separate two-second activation grace period."""
+        if self._rfid_rng is not None:
+            # Multiple refreshes per tick share a draw and the previous tick's position.
+            if self.tick != self._rfid_tick:
+                self._rfid_elapsed = self.tick - self._rfid_tick
+                self._rfid_previous = self._rfid_positions
+                self._rfid_tick = self.tick
+                if self.tick % self.rfid_period_ticks == 0:
+                    self._rfid_draw = {n: self._rfid_rng.random() for n in self.units}
+            self._rfid_positions = {n: u.pose[:2] for n, u in self.units.items()}
+            if self.tick == 0:
+                self._rfid_previous = self._rfid_positions
         for u in self.units.values():
             u.cards.clear()
             if not u.active_robot:
                 u.active.clear()
                 continue
-            if reads_card(u.pose, SUPPLY[u.team], self.rfid_height_mm):
+            u.active = {c: end for c, end in u.active.items() if end > self.tick}
+            if self._rfid_missed(u):
+                continue
+            height_mm = effective_rfid_height_mm(u, self.rfid_height_mm)
+            if reads_card(u.pose, SUPPLY[u.team], height_mm):
                 u.cards.add('home')
                 u.weak = False
                 u.protected_until = 0
-            if reads_card(u.pose, EXIT[u.team], self.rfid_height_mm):
+            if reads_card(u.pose, EXIT[u.team], height_mm):
                 u.cards.add('exit')
-            u.cards.update(z for z, rect in ZONES.items() if reads_card(u.pose, rect, self.rfid_height_mm))
+            u.cards.update(z for z, rect in ZONES.items() if reads_card(u.pose, rect, height_mm))
             if u.cards:
                 card, last = u.last_card
                 if u.cards == {'home'} or u.cards == {'exit'}:
@@ -188,7 +260,6 @@ class League:
                     u.last_card = ('', self.tick)
             for card in u.cards:
                 u.active[card] = self.tick + 2*HZ
-            u.active = {c: end for c, end in u.active.items() if end > self.tick}
         for z in ZONES:
             self.present[z] = {u.team for u in self.units.values() if u.hp and not u.weak and z in u.active}
 
@@ -358,6 +429,22 @@ class League:
         u.zone_ticks = u.zone_ticks+1 if in_zone else 0
         if u.zone_ticks > 3*HZ and (u.zone_ticks-3*HZ-1) % (10*HZ) == 0:
             self.penalty('yellow', u.name)
+        u.roof_clearance_m = None
+        if u.active_robot and u.wheel_legged and u.compression is not None:
+            from rmul.field import tunnel_clearance_m
+            height = (max(0.20, min(0.38, 0.38 - u.compression))
+                      + attitude_height_margin_m(u.pitch_rad, u.roll_rad))
+            u.roof_clearance_m = tunnel_clearance_m(u.pose, height)
+        if u.roof_clearance_m is not None and u.roof_clearance_m < 0:
+            u.roof_contact_ticks += 1
+            if u.roof_contact_ticks == 1 or u.roof_contact_ticks % (HZ // 2) == 0:
+                self.events.append(('roof_contact', u.name, round(u.roof_clearance_m * 1000.0, 2)))
+                u.hp = max(0, u.hp - 4)
+                if not u.hp:
+                    self.death(u)
+                    return
+        else:
+            u.roof_contact_ticks = 0
         if u.ejected:
             return
         if u.offline:

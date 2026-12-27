@@ -132,6 +132,7 @@ class Field(Monitor):
     def __init__(self, profiles):
         super().__init__(profiles)
         self.xy, self.stamps, self.channels = {}, {}, {}
+        self.attitude = {}
         self.moving = set()
         self.motion = []
         for name, profile in profiles.items():
@@ -145,11 +146,17 @@ class Field(Monitor):
     def truth(self, name, msg):
         super().truth(name, msg)
         if self.enabled:
-            p, q = msg.pose.pose.position, msg.pose.pose.orientation
-            pose = p.x, p.y, math.atan2(2*(q.w*q.z+q.x*q.y), 1-2*(q.y*q.y+q.z*q.z))
-            if not all(map(math.isfinite, pose)):
+            p, q = msg.pose.pose.position, getattr(msg.pose.pose, 'orientation', None)
+            yaw = pitch = roll = 0.0
+            if q is not None:
+                yaw = math.atan2(2*(q.w*q.z+q.x*q.y), 1-2*(q.y*q.y+q.z*q.z))
+                pitch = math.asin(max(-1., min(1., 2*(q.w*q.y-q.z*q.x))))
+                roll = math.atan2(2*(q.w*q.x+q.y*q.z), 1-2*(q.x*q.x+q.y*q.y))
+            pose = p.x, p.y, yaw
+            if not all(map(math.isfinite, (*pose, pitch, roll))):
                 raise ValueError('invalid truth')
             self.xy[name] = pose
+            self.attitude[name] = pitch, roll
             self.stamps[name] = msg.header.stamp.sec + msg.header.stamp.nanosec*1e-9
 
     def fresh_joints(self):
@@ -257,6 +264,8 @@ def run(arena, directory, ticks):
                 wait(lambda: min(field.stamps.values()) >= target, 5)
                 if max(field.stamps.values())-target > .3:
                     raise RuntimeError('truth stream out of sync')
+                for name, u in units.items():
+                    u.pitch_rad, u.roll_rad = field.attitude[name]
                 return field.xy.copy(), field.fresh_joints()
 
             result = record(arena, directory, ticks, measured)

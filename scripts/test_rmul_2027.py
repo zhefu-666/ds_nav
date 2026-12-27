@@ -280,7 +280,7 @@ def test_wheel_limits_retain_feedback_interlock(race, compression, cap, yaw):
 def test_team_mask_symmetry_and_terminal_reward():
     import numpy as np
     from rmul_team_env import TeamEnv
-    env = TeamEnv()
+    env = TeamEnv('ideal')
     obs, mask = env.reset(11)
     assert obs.shape == (6, 37) and mask.shape == (6, 4)
     np.testing.assert_allclose(obs[:3], obs[3:])
@@ -326,9 +326,9 @@ def test_race_gate_acceleration_and_emergency_stop(monkeypatch):
         setattr(node, attr, previous)
 
 
-def firing_lane():
+def firing_lane(**kwargs):
     from sim_rmul_3v3 import sight
-    a = Arena()
+    a = Arena(**kwargs)
     shooter, target = a.game.units['red_7'], a.game.units['blue_7']
     shooter.pose, target.pose = (-.8, 1., 0.), (.8, 1., math.pi)
     view = sight(a.game, shooter)
@@ -775,6 +775,61 @@ def test_league_display_and_disconnected_broadcast(capsys):
     assert not any(a.conditions.latest['red_3'][1])
 
 
+def test_wheel_legged_rfid_height_and_refresh():
+    from rmul_2027 import effective_rfid_height_mm
+    g = League(rfid_height_mm=95)
+    u = g.units['red_7']
+    assert effective_rfid_height_mm(u, 95) == 95
+    u.pose = (.120, 1., 0.)
+    u.compression = 0.
+    assert effective_rfid_height_mm(u, 95) == 95
+    g.refresh()
+    assert 'mid' not in u.cards
+    u.compression = .09
+    assert effective_rfid_height_mm(u, 95) == pytest.approx(71.25)
+    u.compression = .18
+    assert effective_rfid_height_mm(u, None) is None
+    assert effective_rfid_height_mm(u, 95) == 47.5
+    assert effective_rfid_height_mm(u, 20) == 15
+    g.refresh()
+    assert 'mid' in u.cards
+    infantry = g.units['red_3']
+    infantry.compression = .18
+    assert effective_rfid_height_mm(infantry, 95) == 95
+
+
+@pytest.mark.parametrize('team', ['red', 'blue'])
+def test_tunnel_roof_clearance_and_contact(team):
+    from rmul_field import tunnel_clearance_m
+    g = League()
+    u = g.units[team+'_7']
+    assert tunnel_clearance_m((0., 1.), .38) is None
+    u.pose = mirror((-2.5, 4.46, 0.), team)
+    assert tunnel_clearance_m(u.pose, .20) == pytest.approx(.0495)
+    assert tunnel_clearance_m(u.pose, .38) == pytest.approx(-.1305)
+    u.compression = .18
+    g.supervision(u)
+    assert u.roof_clearance_m == pytest.approx(.0495)
+    assert not g.events and u.hp == u.max_hp
+    u.compression = 0.
+    contact = ('roof_contact', u.name, -130.5)
+    for _ in range(HZ // 2 - 1):
+        g.supervision(u)
+    assert g.events == [contact] and u.hp == u.max_hp - 4
+    g.supervision(u)
+    assert g.events == [contact, contact] and u.hp == u.max_hp - 8
+    u.compression = .18
+    g.supervision(u)
+    assert u.roof_contact_ticks == 0 and u.hp == u.max_hp - 8
+    u.compression = 0.
+    u.hp = 3
+    g.supervision(u)
+    assert g.events[-2:] == [contact, ('death', u.name, u.revive_at)]
+    assert u.hp == 0 and u.deaths == 1
+    g.supervision(u)
+    assert u.roof_clearance_m is None and u.roof_contact_ticks == 0
+
+
 def test_rfid_grid_stagger_dead_zone_and_two_second_grace():
     from rmul_2027 import reads_card
     from rmul_team_env import TeamEnv
@@ -801,3 +856,191 @@ def test_rfid_grid_stagger_dead_zone_and_two_second_grace():
     assert not struct.unpack('<IH',g.payloads(u)['0x0209'])[0] & (1<<13)
     g.step()
     assert 'mid' not in u.active
+
+
+def test_folded_tunnel_attitude_margin():
+    from rmul_2027 import attitude_height_margin_m
+    assert attitude_height_margin_m(0., 0.) == 0.
+    for sign in (-1, 1):
+        assert attitude_height_margin_m(sign*math.pi/6, 0.) == pytest.approx(.08)
+        assert attitude_height_margin_m(0., sign*math.pi/6) == pytest.approx(.065)
+        g = League()
+        u = g.units['red_7']
+        u.pose, u.compression = (-2.5, 4.46, 0.), .18
+        g.supervision(u)
+        assert u.roof_clearance_m == pytest.approx(.0495)
+        u.pitch_rad = sign*math.pi/6
+        g.supervision(u)
+        assert ('roof_contact', u.name, -30.5) in g.events
+
+
+def test_rfid_drop_probability():
+    from rmul_2027 import rfid_drop_probability
+    def drop(speed, angle):
+        return rfid_drop_probability(.03, speed, angle, .08, .08)
+    assert drop(0, 0) < drop(1, 0) < drop(2, 0) < drop(2, math.pi/4) < drop(2, math.pi/2)
+    assert drop(-2, -math.pi/6) == pytest.approx(.23)
+    assert drop(100, 0) == .95
+    assert rfid_drop_probability(-1) == 0.
+
+
+@pytest.mark.parametrize('profile,hz,loss,gain', [
+    ('league', 20, .01, .05), ('normal', 10, .03, .08),
+    ('stress', 5, .10, .12), ('poor_link', 10, .05, .08),
+])
+def test_rfid_preset(profile, hz, loss, gain):
+    g = Arena(realism=profile).game
+    assert (g.rfid_period_ticks, g.rfid_loss, g.rfid_speed_gain, g.rfid_angle_gain) == (
+        HZ//hz, loss, gain, gain)
+
+
+def test_rfid_sample_period_and_grace_expiry():
+    g = League(rfid_period_ticks=3)
+    u = g.units['red_3']
+    place(u, ZONES['mid'])
+    advance(g, 2)
+    assert not u.cards and 'mid' not in u.active
+    g.step()
+    assert u.cards == {'mid'}
+    g.step()
+    assert not u.cards and 'mid' in u.active
+    u.pose = (0., 4., 0.)
+    advance(g, 2*HZ-2)
+    assert 'mid' in u.active
+    g.step()
+    assert 'mid' not in u.active
+
+
+def test_rfid_seeded_motion_and_repeated_refresh():
+    def trace(seed, dx, dy, repeat=False):
+        g = League(rfid_seed=seed, rfid_loss=.1, rfid_speed_gain=.1, rfid_angle_gain=.4)
+        u = g.units['red_3']
+        place(u, ZONES['mid'])
+        g.refresh()
+        reads = []
+        for i in range(80):
+            u.pose = (dx*(i%2), 1+dy*(i%2), 0.)
+            g.step()
+            reads.append('mid' in u.cards)
+            if repeat:
+                g.refresh()
+                assert ('mid' in u.cards) == reads[-1]
+        return reads
+
+    forward = trace(27, .1, 0.)
+    assert forward == trace(27, .1, 0., repeat=True)
+    assert forward != trace(28, .1, 0.)
+    assert sum(trace(27, 0., .1)) < sum(forward) < sum(trace(27, 0., 0.))
+
+
+@pytest.mark.parametrize('profile', ['ideal', 'league'])
+def test_headless_acceleration_power_and_braking(profile):
+    a = Arena(realism=profile)
+    u = a.game.units['red_7']
+    speed = .2
+    a.drive = lambda robot, intent: (speed if robot is u else 0., 0., 0.)
+    start = u.pose[0]
+    a.step()
+    if profile == 'ideal':
+        assert u.pose[0] == start + speed/HZ
+    else:
+        assert a.actual_vel[u.name] == pytest.approx((2.5/HZ, 0.))
+    a.step()
+    accelerating = u.watts
+    a.step()
+    a.step()
+    if profile == 'ideal':
+        assert accelerating == u.watts == 8 + 58*speed**2
+    else:
+        assert a.actual_vel[u.name] == pytest.approx((speed*.98, 0.))
+        assert accelerating > u.watts
+        assert u.watts == pytest.approx(8 + 58*(speed*.98)**2*1.10)
+    before = u.pose
+    speed = 0.
+    a.step()
+    if profile == 'ideal':
+        assert u.pose == before
+    else:
+        assert u.pose[0] > before[0]
+        assert a.actual_vel[u.name][0] == pytest.approx(.2*.98 - 3.5/HZ)
+        a.step()
+        assert a.actual_vel[u.name] == (0., 0.)
+
+
+@pytest.mark.parametrize('profile,delay', [('ideal', 0), ('league', 1), ('stress', 2)])
+def test_feed_delay_and_seeded_scatter(profile, delay):
+    def fire(seed):
+        a, u, _, poses, feedback = firing_lane(realism=profile, seed=seed)
+        for _ in range(delay):
+            a.step(poses, feedback)
+            assert a.fire_state[u.name] == 'feeding'
+            assert not a.flight and not a.traces
+            assert (u.shots, u.ammo, u.heat) == (0, 750, 0.)
+        a.step(poses, feedback)
+        assert a.fire_state[u.name] == 'fired'
+        assert (u.shots, u.ammo, u.last_shot) == (1, 749, delay)
+        speed = next(e[-1] for e in a.game.events if e[:2] == ('shot', u.name))
+        _, start, end = next(t for t in a.traces if t[0] == u.name)
+        from rmul.arena import GRAVITY
+        vz = (end[2]-start[2])*HZ + .5*GRAVITY/HZ
+        return speed-u.limit, math.asin(vz/speed)-a.gimbal[u.name][1]
+
+    sample = fire(27)
+    assert sample == fire(27)
+    if profile == 'ideal':
+        assert sample == pytest.approx((0., 0.))
+    else:
+        assert all(abs(v) > 1e-8 for v in sample)
+        assert sample != fire(28)
+
+
+def test_feed_fault_cancels_pending_shot_and_restarts_delay():
+    a, u, _, poses, feedback = firing_lane(realism='league')
+    a.step(poses, feedback)
+    assert a.fire_state[u.name] == 'feeding'
+    a.conditions.until[u.name]['feed'] = a.game.tick + 1
+    a.step(poses, feedback)
+    assert a.fire_state[u.name] == 'fault'
+    a.step(poses, feedback)
+    assert a.fire_state[u.name] == 'feeding' and not u.shots
+    a.orders[u.name] = 'engage', False
+    a.step(poses, feedback)
+    assert u.shots == 1 and u.last_shot == 3
+
+
+@pytest.mark.parametrize('profile', ['league', 'normal', 'stress', 'poor_link', 'mixed'])
+def test_simulated_speed_scatter_respects_ceiling_without_disabling_penalty(profile):
+    a = Arena(realism=profile, seed=27)
+    u = a.game.units['red_7']
+    speeds = [a.conditions.scatter(u.name, 0., u.limit)[1] for _ in range(256)]
+    assert 0 < min(speeds) < max(speeds) <= u.limit
+    assert a.game.launch(u, u.limit + .1)
+    assert u.locked_until == a.game.tick + 15 * HZ
+
+
+def test_team_defaults_and_environment_overrides():
+    import argparse
+    from rmul.conditions import add_environment_args, resolve_environment
+    from learning.team_env import TeamEnv
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--nominal', action='store_true')
+    add_environment_args(parser)
+    args = parser.parse_args([])
+    resolve_environment(parser, args)
+    env = TeamEnv()
+    obs, _ = env.reset(27)
+    assert env.arena.profile == args.realism == 'league'
+    assert env.arena.race is args.race is True
+    assert env.arena.game.rfid_height_mm is args.rfid_height_mm is None
+    assert obs.shape == (6, 45)
+    args = parser.parse_args(['--realism', 'ideal', '--no-race', '--rfid-height-mm', '55'])
+    resolve_environment(parser, args)
+    env = TeamEnv(args.realism, args.rfid_height_mm, race=args.race)
+    assert env.reset(27)[0].shape == (6, 37)
+    assert not env.arena.race and env.arena.game.rfid_height_mm == 55
+    args = parser.parse_args(['--nominal'])
+    resolve_environment(parser, args)
+    assert not args.race
+    with pytest.raises(SystemExit):
+        resolve_environment(parser, parser.parse_args(['--rfid-height-mm', '101']))

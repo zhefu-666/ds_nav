@@ -147,7 +147,7 @@ python3 -B scripts/sim_rmul_3v3.py --race --autonomy --format bo2 \
   Headless motion uses a compact footprint and traversable highland decks. It checks
   tunnel height against both the box and the STL. Fortress also writes inspection.json
   for the six initial SDF envelopes, masses, armor counts and simulated 17 mm launchers.
-- Optional `--rfid-height-mm 55` on either the match runner or 3V3 PPO enables a
+- Optional `--rfid-height-mm 55` for 3V3 training, evaluation or matches enables a
   staggered 120 × 140 mm grid with a 70 mm offset. The centred layout, reader height
   and spherical 100 mm range are simulation assumptions. The default is rectangular
   detection. Compare raw cards and active in frames.jsonl for the two-second grace.
@@ -165,8 +165,8 @@ python3 -B scripts/sim_rmul_3v3.py --race --autonomy --format bo2 \
   and physical infantry climbing are omitted.
   The scenario uses measured simulator truth poses and route following, without localization,
   a learned low-level controller or full projectile dynamics. Command gates remain in force.
-- The default limits remain conservative. The older `--nominal` option is kinematics-only.
-  For faster wheel-leg motion use `--race` on either backend. Only the two simulated F
+- The 3V3 CLI defaults to `--race`. Use `--no-race` for the former conservative limits.
+  The match-only `--nominal` option disables race mode and is kinematics-only. Only the two simulated F
   sentries receive 1.2 m/s standing, 0.54 m/s crouched, 2 rad/s yaw, 1.2 m/s² linear
   and 5 rad/s² angular acceleration limits. The last value is a simulator tuning choice.
   The drive waits for both legs to compress before tunnel entry. Contact, tilt, timeout
@@ -282,10 +282,12 @@ and settings. Headless runs are deterministic. The supplied sample contains scri
 PPO replays inputs only on the frozen opponent by role and mirrors map directions when
 switching sides. Omit `--opponent-controls` for pure self-play.
 
-The match CLI defaults to `--realism league`. It delays broadcasts by 100 or 150 ms
+3V3 training, evaluation and match commands default to `--realism league --race` with no RFID height override. It delays broadcasts by 100 or 150 ms
 (mean 130 ms) with 0.5% simulated loss. The `poor_link` preset uses 200 ms and 3%.
-Select `--realism league` explicitly for matching PPO training, which defaults to
-`ideal`. The `normal` and `stress` presets in
+Use the same overrides on all three commands. For the old 37-feature training environment,
+select `--realism ideal`. The low-level Arena constructor keeps its ideal non-race defaults.
+For non-ideal matches, speed_sigma controls a folded Gaussian loss below the nominal limit.
+The referee still penalizes explicitly supplied overspeed events. The `normal` and `stress` presets in
 config/algorithm_framework/simulation/rmul_realism.yaml simulate tactical observation
 noise, limited field of view, dropped frames, delayed or missing team broadcasts,
 traction variation and brief drive or feed interruptions. `mixed` samples a preset

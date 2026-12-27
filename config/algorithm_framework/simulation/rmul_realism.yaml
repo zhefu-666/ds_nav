@@ -1,40 +1,89 @@
 # Simulation presets. Delays and outage lengths are in 50 ms referee ticks.
+# speed_sigma (m/s) is the Gaussian scale before folding the simulated speed loss.
 normal:
+  rfid_hz: 10
+  rfid_loss: 0.03
+  rfid_speed_gain: 0.08
+  rfid_angle_gain: 0.08
   pose_sigma_m: 0.04
   fov_deg: 150
   frame_loss: 0.04
   packet_loss: 0.02
   delay_ticks: [1, 2]
   traction: [0.92, 1.0]
+  accel_max: 2.0
+  brake_max: 3.0
+  slip_ratio: 0.05
+  slope_drag: 0.15
+  accel_power: 15.0
+  pitch_sigma: 0.008
+  speed_sigma: 0.4
+  feed_delay_ticks: 1
   # Per-second probability of starting a temporary outage.
   fault_probability: {link: 0.005, drive: 0.002, feed: 0.003}
   fault_ticks: [10, 30]
 stress:
+  rfid_hz: 5
+  rfid_loss: 0.10
+  rfid_speed_gain: 0.12
+  rfid_angle_gain: 0.12
   pose_sigma_m: 0.14
   fov_deg: 110
   frame_loss: 0.18
   packet_loss: 0.12
   delay_ticks: [2, 6]
   traction: [0.72, 0.96]
+  accel_max: 1.5
+  brake_max: 2.2
+  slip_ratio: 0.10
+  slope_drag: 0.25
+  accel_power: 20.0
+  pitch_sigma: 0.015
+  speed_sigma: 0.8
+  feed_delay_ticks: 2
   fault_probability: {link: 0.035, drive: 0.012, feed: 0.02}
   fault_ticks: [20, 60]
 # Communication protocol section 1.1. 0.5% is a simulation choice below 1%.
 # 2/3 ticks are sampled at 40/60% to average 130 ms.
 league:
+  rfid_hz: 20
+  rfid_loss: 0.01
+  rfid_speed_gain: 0.05
+  rfid_angle_gain: 0.05
   pose_sigma_m: 0
   fov_deg: 360
   frame_loss: 0
   packet_loss: 0.005
   delay_ticks: [2, 3]
   traction: [1, 1]
+  accel_max: 2.5
+  brake_max: 3.5
+  slip_ratio: 0.02
+  slope_drag: 0.10
+  accel_power: 12.0
+  pitch_sigma: 0.004
+  speed_sigma: 0.2
+  feed_delay_ticks: 1
   fault_probability: {}
   fault_ticks: [0, 0]
 poor_link:
+  rfid_hz: 10
+  rfid_loss: 0.05
+  rfid_speed_gain: 0.08
+  rfid_angle_gain: 0.08
   pose_sigma_m: 0
   fov_deg: 360
   frame_loss: 0
   packet_loss: 0.03
   delay_ticks: [4, 4]
   traction: [1, 1]
+  accel_max: 2.0
+  brake_max: 3.0
+  slip_ratio: 0.05
+  slope_drag: 0.15
+  accel_power: 15.0
+  pitch_sigma: 0.008
+  speed_sigma: 0.4
+  feed_delay_ticks: 1
   fault_probability: {}
   fault_ticks: [0, 0]

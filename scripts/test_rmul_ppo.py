@@ -73,7 +73,7 @@ def test_team_actor_matches_deployment(tmp_path):
     TeamPolicy([p.detach().numpy() for p in actor.parameters()]).save(path)
     policy = TeamPolicy.load(path)
     arena = Arena(seed=13, race=True, teams={'red': path, 'blue': path})
-    env = TeamEnv()
+    env = TeamEnv('ideal')
     x, mask = env.reset(13)
     for _ in range(40):
         actions = policy.select(x, mask)

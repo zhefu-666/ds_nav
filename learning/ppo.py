@@ -14,6 +14,7 @@ from learning.duel_env import RmulRlEnv
 from rmul.tactics import FLANK, policy_context
 from learning.decision_interface import INTENTS, OBS_DIM, OUTPUT_DIM, ScriptedOrOnnxRlPolicy
 from rmul.referee import ROBOTS
+from rmul.conditions import DEFAULT_RACE, DEFAULT_REALISM, add_environment_args, resolve_environment
 
 
 # Fold input scaling into the portable first layer for deployment.
@@ -164,8 +165,8 @@ def train(directory, seed, rounds, matches, steps, progress_weight=0.):
 def team_rollout(job):
     """One match. Sample one side against a frozen opponent and keep its three trajectories."""
     from learning.team_env import TeamEnv
-    current, rival, side, seed, realism, controls, rfid_height_mm = job
-    env = TeamEnv(realism, rfid_height_mm)
+    current, rival, side, seed, realism, controls, rfid_height_mm, race = job
+    env = TeamEnv(realism, rfid_height_mm, race=race)
     x, masks = env.reset(seed)
     team = ('red', 'blue')[side]
     if controls:
@@ -217,7 +218,8 @@ def team_update(actor, critic, optimizer, matches):
     return stats
 
 
-def train_teams(directory, seed, rounds, matches, workers, realism='ideal', controls=None, rfid_height_mm=None):
+def train_teams(directory, seed, rounds, matches, workers, realism=DEFAULT_REALISM,
+                controls=None, rfid_height_mm=None, *, race=DEFAULT_RACE):
     from concurrent.futures import ProcessPoolExecutor
     from learning.team_env import ACTIONS, FEATURES, FEATURES_V2, PERIOD, TeamPolicy
     from rmul.rules_2027 import END, HZ
@@ -242,7 +244,7 @@ def train_teams(directory, seed, rounds, matches, workers, realism='ideal', cont
     config = dict(arena='3v3', roster='dual_sentry', seed=seed, rounds=rounds, matches=matches, workers=workers,
                   realism=realism, opponent_controls=controls.name if controls else None, rfid_height_mm=rfid_height_mm,
                   actions=ACTIONS, features=features, decision_ticks=PERIOD, ticks=END, hz=HZ,
-                  gamma=GAMMA, gae_lambda=LAMBDA, race=True, torch=torch.__version__, numpy=np.__version__,
+                  gamma=GAMMA, gae_lambda=LAMBDA, race=race, torch=torch.__version__, numpy=np.__version__,
                   reward='delta control margin / 10 + delta damage margin / 1000 + 8 * outcome')
     (directory/'config.json').write_text(json.dumps(config, indent=2)+'\n')
 
@@ -261,7 +263,7 @@ def train_teams(directory, seed, rounds, matches, workers, realism='ideal', cont
                 key = int(rng.choice(list(history)[-4:]))
                 pair_seed = int(rng.integers(2**31))
                 opponents.append(key)
-                jobs.extend((current, history[key], side, pair_seed, realism, controls, rfid_height_mm) for side in (0, 1))
+                jobs.extend((current, history[key], side, pair_seed, realism, controls, rfid_height_mm, race) for side in (0, 1))
             games = list(pool.map(team_rollout, jobs))
             stats = team_update(actor, critic, optimizer, games)
             row = dict(round=iteration+1, opponents=opponents, matches=[g for _, g in games], **stats)
@@ -277,23 +279,21 @@ if __name__ == '__main__':
     parser.add_argument('--rounds', type=int, default=64)
     parser.add_argument('--matches', type=int, default=8, help='even number per round')
     parser.add_argument('--arena', choices=('duel', '3v3'), default='duel')
-    from rmul.conditions import PROFILES
-    parser.add_argument('--realism', choices=PROFILES, default='ideal', help='3v3 only')
-    parser.add_argument('--rfid-height-mm', type=float, help='3v3 only, enable staggered card grid at 0..100 mm')
+    add_environment_args(parser)
     parser.add_argument('--opponent-controls', type=Path, help='3v3 only, replay controls on the frozen side')
     parser.add_argument('--workers', type=int, default=4, help='parallel CPU matches in 3v3')
     parser.add_argument('--steps', type=int, help='duel only, default 520')
     parser.add_argument('--progress-weight', type=float, default=0., help='bonus per new metre toward flank')
     args = parser.parse_args()
     if args.arena == '3v3':
-        if args.rfid_height_mm is not None and not 0 <= args.rfid_height_mm <= 100:
-            parser.error('RFID height must be 0..100 mm')
+        resolve_environment(parser, args)
         if args.steps is not None or args.progress_weight:
             parser.error('3v3 uses full matches and referee rewards')
         train_teams(args.output, args.seed, args.rounds, args.matches, args.workers, args.realism,
-                    args.opponent_controls, args.rfid_height_mm)
+                    args.opponent_controls, args.rfid_height_mm, race=args.race)
     else:
-        if args.realism != 'ideal' or args.opponent_controls or args.rfid_height_mm is not None:
-            parser.error('realism, RFID and opponent controls require --arena 3v3')
+        if (args.realism not in (None, 'ideal') or args.race is not None
+                or args.opponent_controls or args.rfid_height_mm is not None):
+            parser.error('realism, race, RFID and opponent controls require --arena 3v3')
         train(args.output, args.seed, args.rounds, args.matches,
               520 if args.steps is None else args.steps, args.progress_weight)
