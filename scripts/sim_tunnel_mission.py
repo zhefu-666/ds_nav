@@ -452,7 +452,7 @@ def main():
     args=parser.parse_args()
     if args.algorithm_static:
         import os
-        if os.environ.get('ROS_DOMAIN_ID') not in ('218', '219') or os.environ.get('ROS_LOCALHOST_ONLY') != '1':
+        if os.environ.get('ROS_DOMAIN_ID') not in ('218', '219', '220', '221') or os.environ.get('ROS_LOCALHOST_ONLY') != '1':
             parser.error('the algorithm backend requires an isolated simulator domain')
     if args.passes not in [1,3,5,7,9]:parser.error('passes must be odd 1..9 to finish on the goal side')
     if args.out.exists():parser.error('output directory already exists')

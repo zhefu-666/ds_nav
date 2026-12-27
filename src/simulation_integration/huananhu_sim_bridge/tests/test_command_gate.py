@@ -9,6 +9,7 @@ m=types.ModuleType('gate');p=Path(__file__).resolve().parents[1]/'scripts/sim_co
 class GateTests(unittest.TestCase):
     def setUp(self):
         self.messages=[];self.a=types.SimpleNamespace(upright=True,healthy_at={'base':10.,'imu':10.,'joints':10.},mode='manual',command=[1.,0.,1.],command_at=10.,valid=True,valid_at=10.,contact_at=-1e9,posture_ready=None,posture_at=0.,output=Twist(),last=9.98,pub=types.SimpleNamespace(publish=lambda x:self.messages.append(copy.deepcopy(x))),status=types.SimpleNamespace(publish=lambda x:None))
+        self.a.motion_limits = m.DEFAULT_MOTION_LIMITS
     def tick(self,now=10.):
         with patch.object(m.time,'monotonic',return_value=now):m.CommandGate.tick(self.a)
     def test_timeout_clears_replay(self):

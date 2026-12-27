@@ -34,11 +34,10 @@ src/perception/Point-LIO/PCD/scans.pcd
 
 /src/perception/Point-LIO/Log/*.txt
 
-# Tests and local test artifacts
-test/
-tests/
-test_*
-*_test.*
+# Ignore test outputs, not regression source files.
+.pytest_cache/
+.coverage
+htmlcov/
 
 # ROS 2 / Gazebo 运行产物
 *.bag

@@ -731,8 +731,8 @@ def main():
     parser.add_argument('--capture-overlay', action='store_true')
     args = parser.parse_args()
     domain = os.environ.get('ROS_DOMAIN_ID', '')
-    if domain not in ('218', '219') or os.environ.get('ROS_LOCALHOST_ONLY') != '1':
-        parser.error('a loopback-only simulation DDS domain (218 or 219) is required')
+    if domain not in ('218', '219', '220', '221') or os.environ.get('ROS_LOCALHOST_ONLY') != '1':
+        parser.error('a loopback-only simulation DDS domain (218, 219, 220 or 221) is required')
     stopping = False
 
     def stop(_sig, _frame):

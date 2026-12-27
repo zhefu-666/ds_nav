@@ -1,0 +1,16 @@
+[
+  {"tick": 25, "robot": "red_3", "command": "stop"},
+  {"tick": 35, "robot": "red_3", "command": "right"},
+  {"tick": 40, "robot": "red_3", "command": "right"},
+  {"tick": 45, "robot": "red_3", "command": "right"},
+  {"tick": 55, "robot": "red_3", "command": "auto"},
+  {"tick": 65, "robot": "blue_3", "command": "hold"},
+  {"tick": 90, "robot": "blue_3", "command": "auto"},
+  {"tick": 130, "robot": "blue_1", "command": "stop"},
+  {"tick": 145, "robot": "blue_1", "command": "left"},
+  {"tick": 150, "robot": "blue_1", "command": "left"},
+  {"tick": 155, "robot": "blue_1", "command": "left"},
+  {"tick": 165, "robot": "blue_1", "command": "auto"},
+  {"tick": 175, "robot": "red_1", "command": "hold"},
+  {"tick": 200, "robot": "red_1", "command": "auto"}
+]

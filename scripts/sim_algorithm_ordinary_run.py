@@ -83,7 +83,7 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--cases', type=Path, default=PROFILES / 'ordinary_navigation_cad_candidate.json')
     parser.add_argument('--groups', nargs='+', choices=tuple('ABCDE'), default=list('ABCDE'))
-    parser.add_argument('--domain', type=int, choices=(218, 219), default=218)
+    parser.add_argument('--domain', type=int, choices=(218, 219, 220, 221), default=218)
     parser.add_argument('--record-bag', action='store_true')
     args = parser.parse_args()
     if len(set(args.groups)) != len(args.groups):

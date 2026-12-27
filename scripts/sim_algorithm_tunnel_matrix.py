@@ -63,7 +63,7 @@ def summarize(scenario_path, profile_path, paths):
             elif manifest != reference_manifest:
                 issues.append('run_provenance_changed')
             partition = report['partition']
-            if (report['domain'] not in (218, 219) or not partition.startswith('ds_algorithm_')
+            if (report['domain'] not in (218, 219, 220, 221) or not partition.startswith('ds_algorithm_')
                     or partition in seen_partitions or report['error'] or report['escalations']
                     or report['remaining_groups'] or report['trial_returncode'] != 0):
                 issues.append('isolated_clean_full_mission_not_proven')

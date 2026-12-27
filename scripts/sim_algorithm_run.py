@@ -236,11 +236,11 @@ def run(args):
             service = ['ign', 'service', '--service', '/server_control',
                        '--reqtype', 'ignition.msgs.ServerControl',
                        '--reptype', 'ignition.msgs.Boolean',
-                       '--timeout', '2000', '--req', 'stop: true']
+                       '--timeout', '5000', '--req', 'stop: true']
             report['commands']['gazebo_stop'] = service
             try:
                 stop_reply = subprocess.run(service, cwd=ROOT, env=environment,
-                                            capture_output=True, text=True, timeout=4., check=False)
+                                            capture_output=True, text=True, timeout=7., check=False)
                 report['gazebo_stop'] = {'status': stop_reply.returncode,
                                          'response': stop_reply.stdout.strip(),
                                          'stderr': stop_reply.stderr.strip()}
@@ -334,7 +334,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--library', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--domain', choices=(218, 219), default=218, type=int)
+    parser.add_argument('--domain', choices=(218, 219, 220, 221), default=218, type=int)
     parser.add_argument('--pacing', type=float, default=.4)
     parser.add_argument('--profile', type=Path, default=PROFILES / 'b_static_sim.yaml')
     parser.add_argument('--map-host', type=Path, help='run standalone ROGMap in observation mode')

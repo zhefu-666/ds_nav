@@ -16,6 +16,10 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+install(FILES
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../rmul/__init__.py
+  ${CMAKE_CURRENT_SOURCE_DIR}/../../../rmul/referee.py
+  DESTINATION lib/${PROJECT_NAME}/rmul)
 install(FILES scripts/sensor_state_math.py DESTINATION lib/${PROJECT_NAME})
 install(FILES scripts/cad_self_filter.py scripts/cad_cuda.py DESTINATION lib/${PROJECT_NAME})
 install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../../../config/algorithm_framework/robots/wheel_legged_v1.yaml

@@ -27,8 +27,9 @@ def default_spec():
 class Drive:
     """Positive compression raises the wheel axles relative to the chassis."""
 
-    def __init__(self, spec):
+    def __init__(self, spec, *, motion_limits=(.3, .5, .3, .8)):
         self.spec = spec
+        self.motion_limits = motion_limits
         self.stand = spec['stand_height_m']
         self.compression = self.target = None
         self.velocity = self.omega = 0.
@@ -83,25 +84,26 @@ class Drive:
             self.velocity = self.omega = 0.
             self.command = (0., 0.)
         else:
-            limit = min(.30, spec['max_vx'])
+            speed, yaw, accel, alpha = self.motion_limits
+            limit = min(speed, spec['max_vx'])
             if measured < self.stand - .01:
                 limit *= spec['crouch_speed_scale']
             vx = max(-limit, min(limit, vx))
-            yaw_limit = min(.50, spec['max_omega'])
+            yaw_limit = min(yaw, spec['max_omega'])
             omega = max(-yaw_limit, min(yaw_limit, omega))
-            dv = min(.30, spec['max_ax']) * dt
+            dv = min(accel, spec['max_ax']) * dt
             self.velocity += max(-dv, min(dv, vx - self.velocity))
-            self.omega += max(-.8 * dt, min(.8 * dt, omega - self.omega))
+            self.omega += max(-alpha * dt, min(alpha * dt, omega - self.omega))
         diff = self.omega * spec['wheel_track_m'] / 2
         wheels = tuple((self.velocity + offset) / spec['wheel_radius_m'] for offset in (-diff, diff))
         return wheels, self.compression, measured, ready
 
 
 class WheelLeggedAdapter(Node):
-    def __init__(self):
+    def __init__(self, *, motion_limits=(.3, .5, .3, .8)):
         super().__init__('sim_wheel_legged_adapter')
         path = self.declare_parameter('robot_spec', str(default_spec())).value
-        self.drive = Drive(yaml.safe_load(Path(path).read_text()))
+        self.drive = Drive(yaml.safe_load(Path(path).read_text()), motion_limits=motion_limits)
         self.wheels, self.legs = [], []
         for side in ('left', 'right'):
             prefix = '/wheel_legged/' + side

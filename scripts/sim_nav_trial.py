@@ -132,7 +132,7 @@ def main():
     parser.add_argument('--out', required=True)
     parser.add_argument('--algorithm-static', action='store_true')
     args = parser.parse_args()
-    if args.algorithm_static and (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219')
+    if args.algorithm_static and (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219', '220', '221')
                                   or os.environ.get('ROS_LOCALHOST_ONLY') != '1'):
         parser.error('the algorithm backend requires an isolated simulator domain')
     if args.cancel_after is not None and (not math.isfinite(args.cancel_after) or args.cancel_after <= 0):

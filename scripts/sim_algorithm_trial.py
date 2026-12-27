@@ -24,7 +24,7 @@ from task_protocol import TaskClient, TaskGoal, TERMINAL
 
 
 def fixture_command(spec, spawn):
-    if (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219')
+    if (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219', '220', '221')
             or os.environ.get('ROS_LOCALHOST_ONLY') != '1'
             or not os.environ.get('IGN_PARTITION', '').startswith('ds_algorithm_')
             or spec['name'] not in ('algorithm_bench_block', 'algorithm_bench_cross')):
@@ -70,7 +70,7 @@ def fixture_command(spec, spawn):
 
 
 def pause_world(value):
-    if (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219')
+    if (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219', '220', '221')
             or os.environ.get('ROS_LOCALHOST_ONLY') != '1'
             or not os.environ.get('IGN_PARTITION', '').startswith('ds_algorithm_')):
         raise ValueError('clock fault requires an isolated algorithm simulation')
@@ -86,7 +86,7 @@ def pause_world(value):
 
 def exit_owned_pointlio():
     partition = os.environ.get('IGN_PARTITION', '')
-    if (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219')
+    if (os.environ.get('ROS_DOMAIN_ID') not in ('218', '219', '220', '221')
             or os.environ.get('ROS_LOCALHOST_ONLY') != '1'
             or not partition.startswith('ds_algorithm_')):
         raise ValueError('fault injection requires an isolated algorithm simulator')
@@ -121,7 +121,7 @@ def exit_owned_pointlio():
 
 
 def pause_owned_planner(framework_pid):
-    if framework_pid is None or os.environ.get('ROS_DOMAIN_ID') not in ('218', '219'):
+    if framework_pid is None or os.environ.get('ROS_DOMAIN_ID') not in ('218', '219', '220', '221'):
         raise ValueError('planner fault requires the isolated framework owner')
     partition = os.environ.get('IGN_PARTITION', '')
     if os.environ.get('ROS_LOCALHOST_ONLY') != '1' or not partition.startswith('ds_algorithm_'):
@@ -273,6 +273,8 @@ def execute(node, client, cases, report, observe_map=False, framework_pid=None):
                         row['terminal_during_pause'] = result.done()
                     finally:
                         row['resume_ack'] = pause_world(False)
+                        row['resume_wall_s'] = time.monotonic()
+                        row['resume_sim_ns'] = sim_ns()
                 elif fault == 'planner_timeout':
                     row['fault_process'] = pause_owned_planner(framework_pid)
                     refresh = replan.call_async(Trigger.Request())

@@ -1,5 +1,6 @@
 """Profile loading, native MINCO/MPC adapters, and planning process endpoint."""
 import ctypes
+from dataclasses import replace
 from importlib import import_module
 import math
 from pathlib import Path
@@ -195,6 +196,33 @@ class FeedforwardFeedback:
                 yaw_rate + 1.8 * angle_error(heading, state.yaw))
 
 
+def _inward_reference(request, snapshot):
+    goal = request.goal[:2]
+    x, y = snapshot.index(goal)
+    unsafe = [snapshot.center((i, j))
+              for j in range(y - 2, y + 3) for i in range(x - 2, x + 3)
+              if not snapshot.traversable(i, j)]
+    if not unsafe:
+        return request
+
+    # Distance to unsafe cell edges distinguishes points within the same 50 mm cell.
+    half = snapshot.cell / 2
+
+    def margin(point):
+        return min(math.hypot(max(0., abs(point[0] - cx) - half),
+                              max(0., abs(point[1] - cy) - half)) for cx, cy in unsafe)
+
+    best, best_margin = None, margin(goal)
+    for k in range(8):
+        angle = k * math.pi / 4
+        p = (goal[0] + .025 * math.cos(angle), goal[1] + .025 * math.sin(angle))
+        clearance = margin(p)
+        if (clearance > best_margin + 1e-12 and math.dist(goal, p) <= .030
+                and snapshot.contains(p) and snapshot.line_clear(goal, p)):
+            best, best_margin = p, clearance
+    return request if best is None else replace(request, goal=(*best, request.goal[2]))
+
+
 def plan_process(endpoint, profile_path, library, shared_mask=None):
     profile = Profile(profile_path)
     grid = profile.grid()
@@ -232,7 +260,10 @@ def plan_process(endpoint, profile_path, library, shared_mask=None):
                 result = generate(request, reserve) if inside_reserve else None
                 reserve_used = result is not None
                 if result is None and time.monotonic() < request.deadline:
-                    result = generate(request, snapshot)
+                    plan_request = request
+                    if snapshot.contains(request.goal[:2]) and not reserve.contains(request.goal[:2]):
+                        plan_request = _inward_reference(request, snapshot)
+                    result = generate(plan_request, snapshot)
                 if result is None:
                     status = 'NO_PATH'
                 else:

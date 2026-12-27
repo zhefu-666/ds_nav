@@ -1,0 +1,40 @@
+# Simulation presets. Delays and outage lengths are in 50 ms referee ticks.
+normal:
+  pose_sigma_m: 0.04
+  fov_deg: 150
+  frame_loss: 0.04
+  packet_loss: 0.02
+  delay_ticks: [1, 2]
+  traction: [0.92, 1.0]
+  # Per-second probability of starting a temporary outage.
+  fault_probability: {link: 0.005, drive: 0.002, feed: 0.003}
+  fault_ticks: [10, 30]
+stress:
+  pose_sigma_m: 0.14
+  fov_deg: 110
+  frame_loss: 0.18
+  packet_loss: 0.12
+  delay_ticks: [2, 6]
+  traction: [0.72, 0.96]
+  fault_probability: {link: 0.035, drive: 0.012, feed: 0.02}
+  fault_ticks: [20, 60]
+# Communication protocol section 1.1. 0.5% is a simulation choice below 1%.
+# 2/3 ticks are sampled at 40/60% to average 130 ms.
+league:
+  pose_sigma_m: 0
+  fov_deg: 360
+  frame_loss: 0
+  packet_loss: 0.005
+  delay_ticks: [2, 3]
+  traction: [1, 1]
+  fault_probability: {}
+  fault_ticks: [0, 0]
+poor_link:
+  pose_sigma_m: 0
+  fov_deg: 360
+  frame_loss: 0
+  packet_loss: 0.03
+  delay_ticks: [4, 4]
+  traction: [1, 1]
+  fault_probability: {}
+  fault_ticks: [0, 0]
