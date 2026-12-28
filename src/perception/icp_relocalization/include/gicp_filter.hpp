@@ -6,6 +6,7 @@
 #include "small_gicp/registration/reduction_omp.hpp"
 #include "small_gicp/util/downsampling_omp.hpp"
 #include <Eigen/Core>
+#include <chrono>
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -38,6 +39,7 @@ class GicpFilter
 {
 public:
   using SearchArea = icp_relocalization::SearchArea;
+  using Deadline = std::chrono::time_point<std::chrono::steady_clock, std::chrono::duration<double>>;
 
   struct Options
   {
@@ -111,7 +113,11 @@ public:
 
   // 全局初始定位：由上层提供初值策略，再进行GICP精细定位
   Result initialAlign(const PointCloud::Ptr & source_cloud, double min_inlier_ratio = 0.0);
-  Result initialAlignPrepared(const PreparedSource & source, double min_inlier_ratio = 0.0);
+  Result initialAlignPrepared(const PreparedSource & source,
+    double min_inlier_ratio = 0.0,
+    Deadline deadline = Deadline::max());
+  std::vector<Eigen::Matrix4f> rankStartupYawSeeds(
+    const PreparedSource & source, double xy_radius, Deadline deadline) const;
 
   // 增量定位：使用给定的初始猜测进行GICP定位
   Result align(const PointCloud::Ptr & source_cloud,

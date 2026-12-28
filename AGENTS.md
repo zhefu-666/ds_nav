@@ -37,34 +37,26 @@
 
 如果不确定某条命令是否会触发构建，必须先询问用户。
 
-## 0.1 最高优先级限制：禁止版本控制提交操作
+## 0.1 版本控制提交操作约束
 
-**禁止执行任何会改变 Git 历史、Git 索引、远端仓库、分支或标签状态的提交类操作**，无论用户是否要求修改代码，均不得由 Agent 主动提交。
+**默认不主动执行提交类操作；仅在用户明确要求时，才允许执行 `git add`、`git commit`、`git push`、切换/创建分支等 Git 写操作。**
 
-禁止命令包括但不限于：
+未经用户明确许可，禁止主动执行以下高风险或改写历史/覆盖工作区的命令：
 
-- `git add`
-- `git commit`
-- `git commit --amend`
-- `git push`
-- `git tag`
-- `git merge`
-- `git rebase`
-- `git cherry-pick`
-- `git revert`
 - `git reset --hard`
+- `git push --force` / `git push -f`
 - `git checkout -- <file>` / `git restore <file>` 等会覆盖工作区修改的命令
-- `gh pr merge`、`gh release create` 等任何会产生提交、合并、发布或远端变更的命令
+- `git rebase` / `git commit --amend` / `git cherry-pick` / `git revert`
+- `git tag` / `git merge` / `gh pr merge` / `gh release create`
 
-允许的只读 Git 检查包括：
+允许随时执行的只读 Git 检查包括：
 
 - `git status`
 - `git diff`
 - `git log`
 - `git show`
 
-Agent 只负责修改工作区文件和说明变更，不负责暂存、提交、推送、打标签或合并。  
-即使任务已经完成，也只能提醒用户自行检查和提交，不能代替用户执行任何提交操作。
+普通代码修改任务完成后，默认只修改工作区文件并说明变更；若用户明确指示提交或推送，则按用户要求执行对应 Git 操作。
 
 ## 0.2 最高优先级限制：禁止 writingplans / 计划说明工具
 
@@ -586,22 +578,7 @@ npm run build
 yarn build
 ```
 
-无论是否获得构建许可，始终禁止提交类和版本控制写操作：
-
-```bash
-git add
-git commit
-git commit --amend
-git push
-git tag
-git merge
-git rebase
-git cherry-pick
-git revert
-git reset --hard
-gh pr merge
-gh release create
-```
+版本控制写操作遵循第 0.1 节约束：默认不主动提交，仅在用户明确要求时允许执行 `git add` / `git commit` / `git push` 等操作；未经用户明确许可，禁止执行 `git reset --hard`、`git push --force`、`git rebase` 等高风险操作。
 
 如果用户明确允许构建，构建后必须记录：
 
@@ -663,7 +640,7 @@ PASS / NEEDS_FIX
 13. 将单模块任务扩展为全仓库重构。
 14. 在未记录的情况下修改行为优先级。
 15. 使用 writingplans 或类似计划说明工具。
-16. 执行任何 `git add` / `git commit` / `git push` / 合并 / 标签 / 发布等提交类操作。
+16. 未经用户明确要求，擅自执行 `git add` / `git commit` / `git push` / 合并 / 标签 / 发布等提交类操作，或未经许可执行 `git reset --hard` / `git push --force` 等高风险操作。
 
 ---
 
@@ -700,4 +677,4 @@ Step 6：审计和清理
 9. 行为树以当前比赛验证 XML 为准，不按理论重新设计。
 10. 对 planner、controller、ROGMap、Point-LIO 的改造必须保持实时性和通信链路稳定。
 11. 不使用 writingplans 做计划说明、改造计划说明或测试计划说明。
-12. 禁止任何提交类操作，Agent 只修改工作区文件，不暂存、不提交、不推送。
+12. 默认不主动暂存或提交，仅在用户明确要求时执行 Git 提交、推送等操作。

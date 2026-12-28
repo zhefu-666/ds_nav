@@ -15,6 +15,7 @@
 
 #include "std_srvs/srv/trigger.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <fstream>
@@ -49,7 +50,8 @@ private:
     UNINITIALIZED,
     INITIALIZING,
     CONVERGING,
-    LOCALIZED
+    LOCALIZED,
+    TIMED_OUT
   };
 
   enum class Mode
@@ -93,7 +95,10 @@ private:
   void fsmTimerCallback();
   void visualizationTimerCallback();
   void runFSM();
+  bool handleRelocalizationTimeout();
   bool isAlignmentAccepted(const GicpFilter::Result & result) const;
+  GicpFilter::Result runScreenedStartupAlignment(
+    const GicpFilter::PreparedSource & source, GicpFilter::Deadline deadline);
   GicpFilter::Result runTwoStageAlignment(const PointCloud::Ptr & source_cloud,
     const Eigen::Matrix4f & initial_guess,
     bool coarse_required,
@@ -116,6 +121,7 @@ private:
     double initial_dyaw,
     double stability_xy,
     double stability_yaw);
+  void logInitialHeading(const Eigen::Matrix4f & pose, const rclcpp::Time & source_stamp) const;
   static double poseYaw(const Eigen::Matrix4f & pose);
   static double wrappedYawDifference(double lhs, double rhs);
   void startFsmTimer();
@@ -123,7 +129,7 @@ private:
     std::shared_ptr<std_srvs::srv::Trigger::Response> response);
 
   // 状态与缓存
-  State state_ = State::UNINITIALIZED;
+  std::atomic<State> state_{State::UNINITIALIZED};
 
   // 点云累积
   PointCloud::Ptr accumulated_cloud_;
@@ -133,7 +139,7 @@ private:
   std::string cloud_frame_id_;
   std::mutex cloud_mtx_;
 
-  bool gicp_initialized_ = false;
+  std::atomic_bool gicp_initialized_{false};
   rclcpp::Time last_icp_time_;
 
   bool enable_continuous_relocalization_;  // 低频重定位功能开关
@@ -171,6 +177,7 @@ private:
   bool planar_observability_check_enabled_ = false;
   double min_planar_eigen_ratio_ = 1.0e-3;
   bool initial_pose_guard_enabled_ = true;
+  bool multi_guess_use_initial_xy_ = false;
   double max_initial_translation_correction_ = 0.5;
   double max_initial_yaw_correction_ = 0.15;
   double max_stability_xy_spread_ = 0.05;
@@ -180,8 +187,8 @@ private:
   std::ofstream results_stream_;
   int converged_count_threshold_;     // 收敛次数阈值
   int converged_count_ = 0;           // 当前收敛次数
-  bool has_localized_once_ = false;   // 是否曾经成功进入LOCALIZED
-  bool timeout_fallback_ = false;     // 是否由超时默认位姿兜底（不得视为定位成功）
+  std::atomic_bool has_localized_once_{false};  // 是否曾经成功进入LOCALIZED
+  std::atomic_bool timeout_fallback_{false};  // 旧模式的超时默认位姿
   std::vector<double> initial_pose_;  // 初始位姿猜测 [x, y, z, roll, pitch, yaw]
 
   std::chrono::duration<double> fsm_period_{1.0};

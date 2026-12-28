@@ -727,6 +727,11 @@ geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
   geometry_msgs::msg::TwistStamped cmd;
   cmd.header.stamp = now;
   cmd.header.frame_id = global_frame_;
+  auto publishZeroMpcCmd = [&]() {
+    if (cmd_vel_mpc_pub_) {
+      cmd_vel_mpc_pub_->publish(geometry_msgs::msg::Twist{});
+    }
+  };
 
   // Sync Nav2 success semantics: if GoalChecker says reached, output zero command immediately.
   if (goal_checker != nullptr) {
@@ -744,12 +749,14 @@ geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
     // retain a map-frame goal. Compare both poses at the query's TF timestamp.
     if (has_goal_pose && goal_pose.header.frame_id != pose.header.frame_id) {
       if (!tf_ || goal_pose.header.frame_id.empty() || pose.header.frame_id.empty()) {
+        publishZeroMpcCmd();
         return finish(cmd, false, "GOAL_TF_UNAVAILABLE");
       }
       try {
         goal_pose.header.stamp = pose.header.stamp;
         goal_pose = tf_->transform(goal_pose, pose.header.frame_id);
       } catch (const tf2::TransformException &) {
+        publishZeroMpcCmd();
         return finish(cmd, false, "GOAL_TF_UNAVAILABLE");
       }
     }
@@ -760,6 +767,7 @@ geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
       cmd.twist.linear.x = 0.0;
       cmd.twist.linear.y = 0.0;
       cmd.twist.angular.z = 0.0;
+      publishZeroMpcCmd();
       return finish(cmd, true, "NONE");
     }
   }
@@ -780,6 +788,7 @@ geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
     cmd.twist.linear.x = 0.0;
     cmd.twist.linear.y = 0.0;
     cmd.twist.angular.z = 0.0;
+    publishZeroMpcCmd();
     return finish(cmd, false, ok_ref ? "SOLVER_UNAVAILABLE" : "NO_REFERENCE");
   }
   if (perf && !ref.empty()) {
@@ -852,6 +861,7 @@ geometry_msgs::msg::TwistStamped MincoMpcController::computeVelocityCommands(
     cmd.twist.linear.x = 0.0;
     cmd.twist.linear.y = 0.0;
     cmd.twist.angular.z = 0.0;
+    publishZeroMpcCmd();
     return finish(cmd, false, "QP_FAILED");
   }
 

@@ -12,6 +12,7 @@
   <depend>rclcpp</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
+  <depend>nav2_msgs</depend>
   <depend>ros_interfaces</depend>
   <depend>serial</depend>
   <depend>std_msgs</depend>

@@ -110,10 +110,10 @@ controller_server:
       R: [1.5, 1.5, 1.0]
 
       # Velocity bounds
-      vx_min: -3.0
-      vx_max: 3.0
-      vy_min: -3.0
-      vy_max: 3.0
+      vx_min: -1.0  # prev: -3.0 -> -0.5
+      vx_max: 1.0  # prev: 3.0 -> 0.5
+      vy_min: -1.0  # prev: -3.0 -> -0.5
+      vy_max: 1.0  # prev: 3.0 -> 0.5
       fixed_wz: 4.18 # rad/s, used if use_small_gyro_mode is true
       omega_min: -5.0 
       omega_max: 5.0
@@ -129,7 +129,7 @@ controller_server:
 
       # Lidar extrinsic parameters
       lidar_offset_x: 0.0
-      lidar_offset_y: -0.20
+      lidar_offset_y: 0.0  # prev: -0.20
       lidar_roll_offset: 0.1745
 
       # Frame settings
@@ -162,7 +162,7 @@ local_costmap:
       height: 5
       resolution: 0.05
       # robot_radius: 0.22
-      robot_radius: 0.2
+      robot_radius: 0.3   # prev: 0.2
       plugins: ["static_layer", "stvl_layer", "inflation_layer"]
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
@@ -170,7 +170,7 @@ local_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 6.0
-        inflation_radius: 0.25
+        inflation_radius: 0.45  # prev: 0.25 -> 0.55
       stvl_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
         enabled: true
@@ -223,7 +223,7 @@ global_costmap:
       robot_base_frame: base_link
       use_sim_time: False
       # robot_radius: 0.22
-      robot_radius: 0.20
+      robot_radius: 0.3   # prev: 0.20
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "stvl_layer", "inflation_layer"]
@@ -322,7 +322,7 @@ planner_server:
       allow_unknown: false
       odom_topic: /aft_mapped_to_init
       lidar_offset_x: 0.0
-      lidar_offset_y: -0.20
+      lidar_offset_y: 0.0  # prev: -0.20
       performance:
         enable: false
         print_enable: false
@@ -347,7 +347,7 @@ planner_server:
           # [map_sliding][m] 触发地图滑动的位移阈值；过小会频繁滑动并带来计算抖动，过大可能让机器人靠近局部地图边缘。
           threshold: 0.2
           center_offset_enable: true
-          center_offset: [0.0, 0.20, 0.0]
+          center_offset: [0.0, 0.0, 0.0]  # prev: [0.0, 0.20, 0.0]
 
         ros_callback:
           enable: true
@@ -525,7 +525,7 @@ planner_server:
           # [performance][比例] dirty column 超过地图总列数比例时转全量刷新；调低更常全量，调高更依赖增量更新。
           dirty_full_ratio: 0.30
           # [performance/raycasting][bool] 并行 raycast 开关；代码后加载该值，会覆盖 raycasting.parallel_enable。
-          parallel_raycast_enable: false
+          parallel_raycast_enable: true  # prev: false
           raycast_num_threads: 4
 
         visualization:
@@ -533,10 +533,10 @@ planner_server:
           enable: true
           frame_id: camera_init
           # [visualization][Hz] 可视化发布上限频率；实际每个 topic 仅在存在订阅者时构造并发布。
-          rate: 10.0
+          rate: 3.0  # prev: 10.0
           range: [10.0, 10.0, 1.5]
       corridor:
-        robot_radius: 0.25
+        robot_radius: 0.3  # prev: 0.25 -> 0.35
         extra_margin: 0.05
 
       smac_2d:
@@ -549,25 +549,25 @@ planner_server:
         opt_freq: 20.0
         traj_goal_tolerance: 0.3
         enable_yaw_opt: true
-        safe_dist: 0.35
-        collision_dist: 0.2
+        safe_dist: 0.45  # prev: 0.35
+        collision_dist: 0.25  # prev: 0.2 -> 0.35
         lookahead_dist: 6.0  # 前视距离,用于minco部分优化
-        max_velocity: 3.0
-        max_acceleration: 2.0
+        max_velocity: 1.0  # prev: 3.0 -> 0.5
+        max_acceleration: 1.5  # prev: 2.0
         max_yaw_dot: 5.0
         turn_angle_deadzone: 0.1
         turn_angle_saturation: 0.8
-        min_turn_vel: 0.7
+        min_turn_vel: 0.25  # prev: 0.7
         decay_power: 1.6
         time_allocation_iters: 15
-        smooth_eps: 0.01
+        smooth_eps: 0.02  # prev: 0.01
         integral_res: 16
         opt_accuracy: 0.001
         print_optimizer_log: false
         penalty_weight_time: 100.0
-        penalty_weight_pos: 50000.0
-        penalty_weight_vel: 1500.0
-        penalty_weight_acc: 1500.0
+        penalty_weight_pos: 25000.0  # prev: 50000.0
+        penalty_weight_vel: 2500.0   # prev: 1500.0
+        penalty_weight_acc: 3500.0   # prev: 1500.0
         penalty_weight_att: 100.0
       recovery_server:
         fail_threshold: 5

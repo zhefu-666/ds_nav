@@ -20,6 +20,7 @@ find_package(std_msgs REQUIRED)
 find_package(ros_interfaces REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(nav2_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED) 
 find_package(tf2 REQUIRED)
@@ -73,7 +74,7 @@ add_executable(basic_nav_serial src/basic_nav_serial.cpp)
 ament_target_dependencies(basic_nav_serial rclcpp geometry_msgs ros_interfaces)
 
 add_executable(ecat_nav_bridge src/ecat_nav_bridge.cpp)
-ament_target_dependencies(ecat_nav_bridge rclcpp geometry_msgs std_msgs)
+ament_target_dependencies(ecat_nav_bridge rclcpp geometry_msgs std_msgs nav_msgs nav2_msgs ros_interfaces)
 
 # If requested, add COM_DEBUG definition to targets so '#ifdef COM_DEBUG' blocks are enabled
 if(COM_DEBUG)

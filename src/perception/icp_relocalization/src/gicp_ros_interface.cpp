@@ -8,8 +8,10 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 #include <pcl/filters/voxel_grid.h>
 #include <pcl_conversions/pcl_conversions.h>
+#include <tf2/exceptions.h>
 #include <tf2_eigen/tf2_eigen.hpp>
 
 namespace icp_relocalization {
@@ -53,6 +55,7 @@ GicpRosInterface::GicpRosInterface(const rclcpp::NodeOptions & options)
   max_stability_xy_spread_ = this->declare_parameter<double>("convergence.max_xy_spread", 0.05);
   max_stability_yaw_spread_ = this->declare_parameter<double>("convergence.max_yaw_spread", 0.01);
   initial_pose_guard_enabled_ = this->declare_parameter<bool>("initial_pose_guard.enable", true);
+  multi_guess_use_initial_xy_ = this->declare_parameter<bool>("multi_guess.use_initial_xy", false);
   max_initial_translation_correction_ =
     this->declare_parameter<double>("initial_pose_guard.max_translation_correction", 0.5);
   max_initial_yaw_correction_ =
@@ -104,6 +107,9 @@ GicpRosInterface::GicpRosInterface(const rclcpp::NodeOptions & options)
     max_stability_yaw_spread_ = 0.01;
   }
   if (!(std::isfinite(max_initial_translation_correction_) && max_initial_translation_correction_ > 0.0)) {
+    if (multi_guess_use_initial_xy_) {
+      throw std::invalid_argument("multi_guess.use_initial_xy requires a positive finite XY limit");
+    }
     max_initial_translation_correction_ = 0.5;
   }
   if (!(std::isfinite(max_initial_yaw_correction_) && max_initial_yaw_correction_ > 0.0 &&
@@ -174,9 +180,24 @@ GicpRosInterface::GicpRosInterface(const rclcpp::NodeOptions & options)
     gicp_options_.search_areas.push_back(area);
   }
 
+  if (multi_guess_use_initial_xy_) {
+    if (initial_pose_.size() != 6 ||
+        !std::all_of(initial_pose_.begin(), initial_pose_.end(), [](double value) {
+          return std::isfinite(value);
+        })) {
+      throw std::invalid_argument("multi_guess.use_initial_xy requires six finite initial_pose values");
+    }
+    const double x = initial_pose_[0];
+    const double y = initial_pose_[1];
+    gicp_options_.search_areas = {{x, x, y, y}};
+  }
+
   // 超时参数
   timeout_seconds_ = this->declare_parameter<double>("timeout_seconds", 30.0);
-  reloc_start_time_ = std::chrono::steady_clock::now();  // 记录开始时间
+  if (multi_guess_use_initial_xy_ &&
+      !(std::isfinite(timeout_seconds_) && timeout_seconds_ > 0.0)) {
+    throw std::invalid_argument("multi_guess.use_initial_xy requires a positive finite timeout");
+  }
 
   // 默认位姿参数 [x, y, z, roll, pitch, yaw]
   default_pose_on_timeout_ = this->declare_parameter<std::vector<double>>(
@@ -208,11 +229,18 @@ GicpRosInterface::GicpRosInterface(const rclcpp::NodeOptions & options)
             << ", initial_guard=" << (initial_pose_guard_enabled_ ? "true" : "false")
             << ", results=" << (results_recording_enabled_ ? results_path_ : "disabled")
             << color_text::RESET << std::endl;
-  std::cout << color_text::BLUE << "[GICP] Timeout config: " << timeout_seconds_ << " s, default_pose=["
-            << default_pose_on_timeout_[0] << ", " << default_pose_on_timeout_[1] << ", "
-            << default_pose_on_timeout_[2] << ", " << default_pose_on_timeout_[3] << ", "
-            << default_pose_on_timeout_[4] << ", " << default_pose_on_timeout_[5] << "]"
-            << color_text::RESET << std::endl;
+  if (multi_guess_use_initial_xy_) {
+    std::cout << color_text::BLUE << "[GICP] Startup XY center=(" << initial_pose_[0] << ", "
+              << initial_pose_[1] << "), radius=" << max_initial_translation_correction_
+              << " m, timeout=" << timeout_seconds_ << " s, publish TF only after confirmation"
+              << color_text::RESET << std::endl;
+  } else {
+    std::cout << color_text::BLUE << "[GICP] Timeout config: " << timeout_seconds_ << " s, default_pose=["
+              << default_pose_on_timeout_[0] << ", " << default_pose_on_timeout_[1] << ", "
+              << default_pose_on_timeout_[2] << ", " << default_pose_on_timeout_[3] << ", "
+              << default_pose_on_timeout_[4] << ", " << default_pose_on_timeout_[5] << "]"
+              << color_text::RESET << std::endl;
+  }
   std::cout << color_text::BLUE << "[GICP] Options: target_leaf=" << gicp_options_.target_voxel_leaf_size
             << ", source_leaf=" << gicp_options_.source_voxel_leaf_size
             << ", local_map_radius=" << gicp_options_.local_map_radius
@@ -278,6 +306,9 @@ GicpRosInterface::GicpRosInterface(const rclcpp::NodeOptions & options)
   }
   fsm_period_ = std::chrono::duration<double>(1.0 / alignment_frequency_);
   tf_publish_period_ = std::chrono::duration<double>(1.0 / tf_publish_frequency_);
+  if (multi_guess_use_initial_xy_) {
+    reloc_start_time_ = std::chrono::steady_clock::now();
+  }
   startFsmTimer();
   startVisualizationTimer();
   startTfPublishTimer();
@@ -287,7 +318,7 @@ GicpRosInterface::GicpRosInterface(const rclcpp::NodeOptions & options)
     std::bind(
       &GicpRosInterface::relocalizeServiceCallback, this, std::placeholders::_1, std::placeholders::_2),
     rmw_qos_profile_services_default,
-    callback_group_utility_);
+    multi_guess_use_initial_xy_ ? callback_group_compute_ : callback_group_utility_);
 }
 
 void GicpRosInterface::activateLidarSubscription()
@@ -359,7 +390,7 @@ void GicpRosInterface::tfPublishTimerCallback()
   Eigen::Matrix4f pose_snapshot = Eigen::Matrix4f::Identity();
   {
     std::lock_guard<std::mutex> lock(pose_mtx_);
-    if (!gicp_initialized_) {
+    if (!gicp_initialized_ || (multi_guess_use_initial_xy_ && state_ != State::LOCALIZED)) {
       return;
     }
     pose_snapshot = map_to_camera_init_;
@@ -390,6 +421,9 @@ void GicpRosInterface::publishLocalizationState()
       break;
     case State::LOCALIZED:
       state_name = has_localized_once_ ? "localized" : "converging";
+      break;
+    case State::TIMED_OUT:
+      state_name = "timeout";
       break;
     default:
       state_name = "unknown";
@@ -440,9 +474,9 @@ void GicpRosInterface::relocalizeServiceCallback(
       accumulated_cloud_->clear();
     if (current_source_cloud_)
       current_source_cloud_->clear();
+    last_cloud_stamp_ = rclcpp::Time(0, 0, this->get_clock()->get_clock_type());
   }
   gicp_initialized_ = false;
-  last_cloud_stamp_ = rclcpp::Time(0, 0, this->get_clock()->get_clock_type());
 
   //超时计时器重置
   reloc_start_time_ = std::chrono::steady_clock::now();
@@ -621,6 +655,45 @@ void GicpRosInterface::visualizationTimerCallback()
     pub_source_aligned_);
 }
 
+void GicpRosInterface::logInitialHeading(
+  const Eigen::Matrix4f & pose, const rclcpp::Time & source_stamp) const
+{
+  if (source_stamp.nanoseconds() == 0) {
+    RCLCPP_WARN(this->get_logger(), "[GICP] Initial heading unavailable for an unstamped cloud window");
+    return;
+  }
+
+  constexpr double radians_to_degrees = 180.0 / M_PI;
+  const double correction_yaw = poseYaw(pose);
+  const auto stamp_ns = static_cast<long long>(source_stamp.nanoseconds());
+  RCLCPP_INFO(this->get_logger(),
+    "[GICP] Initial yaw correction (%s -> camera_init) %.3f deg at cloud stamp %lld ns",
+    map_frame_.c_str(), correction_yaw * radians_to_degrees, stamp_ns);
+
+  try {
+    const auto transform = tf_buffer_->lookupTransform("camera_init", "slambase", source_stamp);
+    const auto & rotation = transform.transform.rotation;
+    const Eigen::Quaterniond camera_to_slambase(rotation.w, rotation.x, rotation.y, rotation.z);
+    const Eigen::Quaterniond map_to_camera = publish_3d_pose_ ?
+      Eigen::Quaterniond(pose.block<3, 3>(0, 0).cast<double>()).normalized() :
+      Eigen::Quaterniond(Eigen::AngleAxisd(correction_yaw, Eigen::Vector3d::UnitZ()));
+    const Eigen::Vector3d forward = (map_to_camera * camera_to_slambase) * Eigen::Vector3d::UnitX();
+    if (std::hypot(forward.x(), forward.y()) <= 1e-6) {
+      RCLCPP_WARN(this->get_logger(),
+        "[GICP] Initial slambase yaw unavailable at cloud stamp %lld ns: undefined XY heading",
+        stamp_ns);
+      return;
+    }
+    const double slambase_yaw = std::atan2(forward.y(), forward.x());
+    RCLCPP_INFO(this->get_logger(),
+      "[GICP] Initial slambase yaw in %s %.3f deg at cloud stamp %lld ns",
+      map_frame_.c_str(), slambase_yaw * radians_to_degrees, stamp_ns);
+  } catch (const tf2::TransformException & ex) {
+    RCLCPP_WARN(this->get_logger(),
+      "[GICP] Initial slambase yaw unavailable at cloud stamp %lld ns: %s", stamp_ns, ex.what());
+  }
+}
+
 double GicpRosInterface::poseYaw(const Eigen::Matrix4f & pose)
 {
   return std::atan2(static_cast<double>(pose(1, 0)), static_cast<double>(pose(0, 0)));
@@ -726,6 +799,9 @@ void GicpRosInterface::recordAlignmentResult(const std::string & stage,
   case State::LOCALIZED:
     state_name = "localized";
     break;
+  case State::TIMED_OUT:
+    state_name = "timeout";
+    break;
   }
 
   const Eigen::Matrix4f & pose = result.final_transformation;
@@ -744,6 +820,57 @@ void GicpRosInterface::recordAlignmentResult(const std::string & stage,
                   << ',' << poseYaw(pose) << ',' << initial_dxy << ',' << initial_dyaw << ','
                   << stability_xy << ',' << stability_yaw << '\n';
   results_stream_.flush();
+}
+
+GicpFilter::Result GicpRosInterface::runScreenedStartupAlignment(
+  const GicpFilter::PreparedSource & source, const GicpFilter::Deadline deadline)
+{
+  const auto screen_start = std::chrono::steady_clock::now();
+  const auto shortlist =
+    gicp_filter_->rankStartupYawSeeds(source, max_initial_translation_correction_, deadline);
+  const double screen_ms =
+    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - screen_start).count();
+
+  GicpFilter::Result best;
+  bool best_accepted = false;
+  double registration_ms = 0.0;
+  double quality_ms = 0.0;
+  double local_map_ms = 0.0;
+  std::size_t checked = 0;
+  const double correspondence_distance =
+    fine_alignment_enabled_ ? fine_max_correspondence_distance_ : -1.0;
+  for (const auto & seed : shortlist) {
+    if (std::chrono::steady_clock::now() >= deadline) {
+      break;
+    }
+    auto candidate = gicp_filter_->alignPrepared(source, seed, correspondence_distance);
+    registration_ms += candidate.registration_time_ms;
+    quality_ms += candidate.quality_evaluation_time_ms;
+    local_map_ms += candidate.local_map_update_time_ms;
+    const bool quality_accepted = isAlignmentAccepted(candidate);
+    double dx = 0.0;
+    double dyaw = 0.0;
+    const bool accepted =
+      quality_accepted && isInitialCorrectionAccepted(candidate.final_transformation, dx, dyaw);
+    // Keep a quality-passing rejection for diagnostics when no candidate stays inside the radius.
+    if (checked == 0 ||
+        (accepted && (!best_accepted || candidate.normalized_score < best.normalized_score)) ||
+        (!best_accepted && quality_accepted && !isAlignmentAccepted(best))) {
+      best = candidate;
+      best_accepted = accepted;
+    }
+    ++checked;
+  }
+
+  best.coarse_registration_time_ms = screen_ms;
+  best.fine_registration_time_ms = registration_ms;
+  best.local_map_update_time_ms = local_map_ms;
+  best.quality_evaluation_time_ms = quality_ms;
+  std::cout << color_text::BLUE << "[GICP] Yaw screening " << screen_ms << " ms, refined "
+            << checked << "/" << shortlist.size() << " candidates, registration " << registration_ms
+            << " ms, quality evaluation " << quality_ms << " ms"
+            << color_text::RESET << std::endl;
+  return best;
 }
 
 GicpFilter::Result GicpRosInterface::runTwoStageAlignment(const PointCloud::Ptr & source_cloud,
@@ -799,6 +926,11 @@ bool GicpRosInterface::isInitialCorrectionAccepted(
 {
   translation_correction = std::numeric_limits<double>::quiet_NaN();
   yaw_correction = std::numeric_limits<double>::quiet_NaN();
+  if (mode_ == Mode::MULTI_GUESS && multi_guess_use_initial_xy_ && !has_localized_once_) {
+    const auto & center = gicp_options_.search_areas.front();
+    translation_correction = std::hypot(candidate(0, 3) - center.min_x, candidate(1, 3) - center.min_y);
+    return translation_correction <= max_initial_translation_correction_;
+  }
   if (!initial_pose_guard_enabled_ || !has_initial_reference_pose_ || has_localized_once_) {
     return true;
   }
@@ -868,47 +1000,55 @@ bool GicpRosInterface::isAlignmentAccepted(const GicpFilter::Result & result) co
          planar_observability_ok;
 }
 
+bool GicpRosInterface::handleRelocalizationTimeout()
+{
+  const State state = state_;
+  if (has_localized_once_ ||
+      (state != State::INITIALIZING && state != State::CONVERGING &&
+       !(multi_guess_use_initial_xy_ && state == State::UNINITIALIZED))) {
+    return false;
+  }
+
+  const auto elapsed = std::chrono::steady_clock::now() - reloc_start_time_;
+  const double elapsed_seconds = std::chrono::duration<double>(elapsed).count();
+  const bool timed_out = multi_guess_use_initial_xy_ ? elapsed_seconds >= timeout_seconds_ :
+    std::chrono::duration_cast<std::chrono::seconds>(elapsed).count() > timeout_seconds_;
+  if (!timed_out) {
+    return false;
+  }
+
+  std::cout << color_text::YELLOW << "[GICP] Relocalization timeout after " << elapsed_seconds
+            << " s (threshold: " << timeout_seconds_ << " s)"
+            << (multi_guess_use_initial_xy_ ? ", no TF published" : ", fallback to default pose")
+            << color_text::RESET << std::endl;
+  if (multi_guess_use_initial_xy_) {
+    gicp_initialized_ = false;
+    state_ = State::TIMED_OUT;
+  } else {
+    publishDefaultPose();
+    timeout_fallback_ = true;
+    state_ = State::LOCALIZED;
+  }
+  convergence_poses_.clear();
+  if (fsm_timer_) {
+    fsm_timer_->cancel();
+  }
+  lidar_sub_.reset();
+
+  std::lock_guard<std::mutex> lock(cloud_mtx_);
+  accumulated_cloud_->clear();
+  current_accumulated_frames_ = 0;
+  return true;
+}
+
 void GicpRosInterface::runFSM()
 {
-  // 检查当前状态是否正在进行重定位
-  if ((state_ == State::INITIALIZING || state_ == State::CONVERGING) && !has_localized_once_) {
-    auto now = std::chrono::steady_clock::now();  // 获取当前时间
-    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - reloc_start_time_)
-                     .count();  // 计算时间差（秒）
-
-    // 如果超过设定的超时时间
-    if (elapsed > timeout_seconds_) {
-      std::cout << color_text::YELLOW << "[GICP] Relocalization timeout after " << elapsed
-                << " s (threshold: " << timeout_seconds_ << " s), fallback to default pose"
-                << color_text::RESET << std::endl;
-
-      publishDefaultPose();
-      convergence_poses_.clear();
-      timeout_fallback_ = true;
-
-      // 进入定位完成状态
-      state_ = State::LOCALIZED;
-
-      // 停止计算以节省资源
-      if (fsm_timer_) {
-        fsm_timer_->cancel();
-      }
-      if (lidar_sub_) {
-        lidar_sub_.reset();
-      }
-
-      // 清空累积的点云
-      {
-        std::lock_guard<std::mutex> lock(cloud_mtx_);
-        accumulated_cloud_->clear();
-        current_accumulated_frames_ = 0;
-      }
-
-      return;  // 直接返回，不再执行后续的重定位逻辑
-    }
+  if (handleRelocalizationTimeout()) {
+    return;
   }
 
   PointCloud::Ptr source_cloud(new PointCloud());
+  rclcpp::Time source_stamp(0, 0, this->get_clock()->get_clock_type());
   {
     std::lock_guard<std::mutex> lock(cloud_mtx_);
 
@@ -919,6 +1059,7 @@ void GicpRosInterface::runFSM()
 
     *source_cloud = *accumulated_cloud_;
     *current_source_cloud_ = *accumulated_cloud_;
+    source_stamp = last_cloud_stamp_;
 
     // 提取后立即清空，避免锁覆盖后续耗时配准过程
     accumulated_cloud_->clear();
@@ -974,28 +1115,39 @@ void GicpRosInterface::runFSM()
 
     const auto start_time = std::chrono::high_resolution_clock::now();
     const GicpFilter::PreparedSource prepared_source = gicp_filter_->prepareSource(current_source_cloud_);
-    auto result = gicp_filter_->initialAlignPrepared(prepared_source, min_inlier_ratio_);
-    const double multi_guess_registration_time_ms = result.registration_time_ms;
-    double local_map_update_time_ms = result.local_map_update_time_ms;
-    double quality_evaluation_time_ms = result.quality_evaluation_time_ms;
+    GicpFilter::Result result;
     std::string final_stage = "multi_guess";
-    if (fine_alignment_enabled_ && result.converged && result.final_transformation.allFinite()) {
-      result = gicp_filter_->alignPrepared(
-        prepared_source, result.final_transformation, fine_max_correspondence_distance_, true);
-      local_map_update_time_ms += result.local_map_update_time_ms;
-      quality_evaluation_time_ms += result.quality_evaluation_time_ms;
-      result.coarse_registration_time_ms = multi_guess_registration_time_ms;
-      result.fine_registration_time_ms = result.registration_time_ms;
-      final_stage = "multi_guess_fine";
+    if (multi_guess_use_initial_xy_) {
+      const auto deadline =
+        GicpFilter::Deadline(reloc_start_time_) + std::chrono::duration<double>(timeout_seconds_);
+      result = runScreenedStartupAlignment(prepared_source, deadline);
+      final_stage = "yaw_screen_fine";
+    } else {
+      result = gicp_filter_->initialAlignPrepared(prepared_source, min_inlier_ratio_);
+      if (fine_alignment_enabled_ && result.converged && result.final_transformation.allFinite()) {
+        const auto coarse = result;
+        result = gicp_filter_->alignPrepared(
+          prepared_source, coarse.final_transformation, fine_max_correspondence_distance_, true);
+        result.local_map_update_time_ms += coarse.local_map_update_time_ms;
+        result.quality_evaluation_time_ms += coarse.quality_evaluation_time_ms;
+        result.coarse_registration_time_ms = coarse.registration_time_ms;
+        result.fine_registration_time_ms = result.registration_time_ms;
+        final_stage = "multi_guess_fine";
+      }
     }
     result.source_preprocess_time_ms = prepared_source.preprocessing_time_ms;
-    result.local_map_update_time_ms = local_map_update_time_ms;
-    result.quality_evaluation_time_ms = quality_evaluation_time_ms;
     const auto end_time = std::chrono::high_resolution_clock::now();
     const double time_ms = std::chrono::duration<double, std::milli>(end_time - start_time).count();
     const bool quality_accepted = isAlignmentAccepted(result);
+    double initial_dxy = std::numeric_limits<double>::quiet_NaN();
+    double initial_dyaw = std::numeric_limits<double>::quiet_NaN();
+    const bool initial_guard_accepted =
+      isInitialCorrectionAccepted(result.final_transformation, initial_dxy, initial_dyaw);
+    if (multi_guess_use_initial_xy_ && handleRelocalizationTimeout()) {
+      return;
+    }
 
-    if (quality_accepted) {
+    if (quality_accepted && initial_guard_accepted) {
       std::cout << color_text::GREEN << "[GICP] Initial alignment accepted: raw_score=" << result.score
                 << ", normalized_score=" << result.normalized_score << ", inliers=" << result.num_inliers
                 << "/" << result.source_points << ", inlier_ratio=" << result.inlier_ratio
@@ -1020,8 +1172,8 @@ void GicpRosInterface::runFSM()
         false,
         false,
         time_ms,
-        std::numeric_limits<double>::quiet_NaN(),
-        std::numeric_limits<double>::quiet_NaN(),
+        initial_dxy,
+        initial_dyaw,
         0.0,
         0.0);
       state_ = State::CONVERGING;
@@ -1033,17 +1185,18 @@ void GicpRosInterface::runFSM()
                 << "/" << result.source_points << ", inlier_ratio=" << result.inlier_ratio
                 << " (required>=" << min_inlier_ratio_ << "), overlap=" << result.overlap_ratio
                 << " (required>=" << min_overlap_ratio_ << "), planar_ratio=" << result.planar_eigen_ratio
+                << (initial_guard_accepted ? "" : ", final XY outside initial radius")
                 << ". Retrying..." << color_text::RESET << std::endl;
       recordAlignmentResult(final_stage,
         result,
-        false,
-        true,
+        quality_accepted,
+        initial_guard_accepted,
         false,
         false,
         false,
         time_ms,
-        std::numeric_limits<double>::quiet_NaN(),
-        std::numeric_limits<double>::quiet_NaN(),
+        initial_dxy,
+        initial_dyaw,
         0.0,
         0.0);
       state_ = State::UNINITIALIZED;
@@ -1067,10 +1220,15 @@ void GicpRosInterface::runFSM()
 
     double time_ms = 0.0;
     std::string final_stage;
+    const bool screened_start = multi_guess_use_initial_xy_ && mode_ == Mode::MULTI_GUESS;
     const bool coarse_required =
-      !fine_alignment_enabled_ || !coarse_first_window_only_ || convergence_poses_.empty();
+      !fine_alignment_enabled_ || !coarse_first_window_only_ ||
+      (!screened_start && convergence_poses_.empty());
     auto result =
       runTwoStageAlignment(current_source_cloud_, initial_guess, coarse_required, time_ms, final_stage);
+    if (multi_guess_use_initial_xy_ && handleRelocalizationTimeout()) {
+      return;
+    }
     const bool quality_accepted = isAlignmentAccepted(result);
     double initial_dxy = std::numeric_limits<double>::quiet_NaN();
     double initial_dyaw = std::numeric_limits<double>::quiet_NaN();
@@ -1140,6 +1298,7 @@ void GicpRosInterface::runFSM()
         stability_ready && evaluatePoseStability(representative, stability_xy, stability_yaw);
 
       if (stability_accepted) {
+        const bool initial_confirmation = !has_localized_once_;
         {
           std::lock_guard<std::mutex> lock(pose_mtx_);
           map_to_camera_init_ = representative;
@@ -1147,8 +1306,8 @@ void GicpRosInterface::runFSM()
         std::cout << color_text::GREEN << "[GICP] Localization confirmed from " << converged_count_
                   << " independent windows: max_dxy=" << stability_xy << "m, max_dyaw=" << stability_yaw
                   << "rad" << color_text::RESET << std::endl;
-        state_ = State::LOCALIZED;
         has_localized_once_ = true;
+        state_ = State::LOCALIZED;
         has_last_successful_pose_ = true;
         {
           std::lock_guard<std::mutex> lock(pose_mtx_);
@@ -1162,7 +1321,10 @@ void GicpRosInterface::runFSM()
           pose_snapshot = map_to_camera_init_;
         }
         gicp_utils::publishCurrentTransform(
-      tf_broadcaster_, map_frame_, pose_snapshot, this->now(), publish_3d_pose_);
+          tf_broadcaster_, map_frame_, pose_snapshot, this->now(), publish_3d_pose_);
+        if (initial_confirmation) {
+          logInitialHeading(pose_snapshot, source_stamp);
+        }
         if (!enable_continuous_relocalization_) {
           // Suspend operations to save resources
           std::cout << color_text::BLUE << "[GICP] Suspending GICP update timer and lidar subscription."

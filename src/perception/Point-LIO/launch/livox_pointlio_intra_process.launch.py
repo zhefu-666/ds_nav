@@ -77,7 +77,7 @@ def generate_launch_description():
             DeclareLaunchArgument("log_level", default_value="info"),
             DeclareLaunchArgument(
                 "pointlio_imu_topic",
-                default_value="livox/imu_192_168_25_136",
+                default_value="livox/imu_192_168_25_100",
             ),
             DeclareLaunchArgument("mapping_pcd", default_value="false", choices=["true", "false"]),
             OpaqueFunction(function=create_container),

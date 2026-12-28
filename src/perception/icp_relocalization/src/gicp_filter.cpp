@@ -340,7 +340,8 @@ GicpFilter::Result GicpFilter::initialAlign(
 }
 
 GicpFilter::Result GicpFilter::initialAlignPrepared(
-  const PreparedSource & source, const double min_inlier_ratio)
+  const PreparedSource & source, const double min_inlier_ratio,
+  Deadline deadline)
 {
   if (!source.cropped_cloud || source.cropped_cloud->empty() || !source.registration_cloud ||
       source.registration_cloud->empty()) {
@@ -396,6 +397,9 @@ GicpFilter::Result GicpFilter::initialAlignPrepared(
       for (double x = area.min_x; x <= area.max_x; x += options_.step_x) {
         for (double y = area.min_y; y <= area.max_y; y += options_.step_y) {
           for (double yaw = -M_PI; yaw <= M_PI; yaw += options_.step_yaw) {
+            if (std::chrono::steady_clock::now() >= deadline) {
+              return Result{};
+            }
             Eigen::Isometry3d init_guess_d = Eigen::Isometry3d::Identity();
             init_guess_d.translation() << x, y, z;
             init_guess_d.linear() = Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
@@ -446,6 +450,126 @@ GicpFilter::Result GicpFilter::initialAlignPrepared(
     std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - quality_start)
       .count();
   return result;
+}
+
+std::vector<Eigen::Matrix4f> GicpFilter::rankStartupYawSeeds(
+  const PreparedSource & source, const double xy_radius, const Deadline deadline) const
+{
+  if (!source.registration_cloud || source.registration_cloud->empty() || !target_tree_ ||
+      options_.search_areas.empty() || options_.z_candidates.empty() ||
+      !(std::isfinite(xy_radius) && xy_radius > 0.0) ||
+      !(std::isfinite(options_.step_yaw) && options_.step_yaw >= M_PI / 180.0)) {
+    return {};
+  }
+
+  constexpr std::size_t kSampleLimit = 192;
+  constexpr std::size_t kFinalistLimit = 3;
+  // The fast scan needs a tighter seed for fine GICP than the legacy multi-guess grid.
+  const double screen_yaw_step = std::min(options_.step_yaw, M_PI / 36.0);
+  constexpr double kMaxSquaredDistance = 0.35 * 0.35;
+  const auto & cloud = source.registration_cloud->points;
+  const std::size_t sample_count = std::min(cloud.size(), kSampleLimit);
+  std::vector<Eigen::Vector4d> sample;
+  sample.reserve(sample_count);
+  for (std::size_t i = 0; i < sample_count; ++i) {
+    const auto & point = cloud[i * cloud.size() / sample_count];
+    sample.emplace_back(point.x, point.y, point.z, 1.0);
+  }
+
+  struct Seed
+  {
+    double yaw;
+    Eigen::Vector3d position;
+    double cost;
+  };
+
+  auto score = [&](double yaw, const Eigen::Vector3d & position) {
+    const Eigen::Matrix3d rotation = Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+    double cost = 0.0;
+    for (const auto & point : sample) {
+      const Eigen::Vector3d transformed = rotation * point.head<3>() + position;
+      const Eigen::Vector4d query(transformed.x(), transformed.y(), transformed.z(), 1.0);
+      std::size_t index = 0;
+      double squared_distance = 0.0;
+      const bool found = target_tree_->nearest_neighbor_search(query, &index, &squared_distance) != 0;
+      cost += found ? std::min(squared_distance, kMaxSquaredDistance) : kMaxSquaredDistance;
+    }
+    return cost / static_cast<double>(sample_count);
+  };
+
+  const auto & area = options_.search_areas.front();
+  const Eigen::Vector2d center(area.min_x, area.min_y);
+  const double xy_step = xy_radius / 2.0;
+  std::vector<Seed> seeds;
+  for (double yaw = -M_PI; yaw < M_PI; yaw += screen_yaw_step) {
+    if (std::chrono::steady_clock::now() >= deadline) {
+      return {};
+    }
+    Seed best{yaw, Eigen::Vector3d::Zero(), std::numeric_limits<double>::infinity()};
+    for (double z : options_.z_candidates) {
+      if (!std::isfinite(z)) {
+        continue;
+      }
+      for (int x = -2; x <= 2; ++x) {
+        for (int y = -2; y <= 2; ++y) {
+          if (x * x + y * y > 4) {
+            continue;
+          }
+          const Eigen::Vector3d position(center.x() + x * xy_step, center.y() + y * xy_step, z);
+          const double cost = score(yaw, position);
+          if (cost < best.cost) {
+            best = {yaw, position, cost};
+          }
+        }
+      }
+    }
+    if (std::isfinite(best.cost)) {
+      seeds.push_back(best);
+    }
+  }
+
+  std::sort(seeds.begin(), seeds.end(), [](const Seed & a, const Seed & b) {return a.cost < b.cost;});
+  // Keep distinct headings, then tighten the best coarse offsets before invoking GICP.
+  const double yaw_separation = M_PI / 12.0;
+  std::vector<double> shortlisted_headings;
+  std::vector<Eigen::Matrix4f> shortlist;
+  for (const auto & seed : seeds) {
+    if (std::any_of(shortlisted_headings.begin(), shortlisted_headings.end(), [&](double yaw) {
+        return std::abs(std::remainder(yaw - seed.yaw, 2.0 * M_PI)) < yaw_separation;
+      })) {
+      continue;
+    }
+    if (std::chrono::steady_clock::now() >= deadline) {
+      return {};
+    }
+    Seed refined = seed;
+    for (int yaw_step = -2; yaw_step <= 2; ++yaw_step) {
+      const double yaw = seed.yaw + yaw_step * screen_yaw_step / 5.0;
+      for (int x = -1; x <= 1; ++x) {
+        for (int y = -1; y <= 1; ++y) {
+          const Eigen::Vector3d position = seed.position + Eigen::Vector3d(x * xy_step / 2.0,
+            y * xy_step / 2.0, 0.0);
+          if ((position.head<2>() - center).squaredNorm() > xy_radius * xy_radius) {
+            continue;
+          }
+          const double cost = score(yaw, position);
+          if (cost < refined.cost) {
+            refined = {yaw, position, cost};
+          }
+        }
+      }
+    }
+    Eigen::Matrix4f transform = Eigen::Matrix4f::Identity();
+    transform.block<3, 3>(0, 0) =
+      Eigen::AngleAxisf(static_cast<float>(refined.yaw), Eigen::Vector3f::UnitZ()).toRotationMatrix();
+    transform.block<3, 1>(0, 3) = refined.position.cast<float>();
+    shortlisted_headings.push_back(seed.yaw);
+    shortlist.push_back(transform);
+    if (shortlist.size() == kFinalistLimit) {
+      break;
+    }
+  }
+  return shortlist;
 }
 
 GicpFilter::Result GicpFilter::align(const PointCloud::Ptr & source_cloud,
