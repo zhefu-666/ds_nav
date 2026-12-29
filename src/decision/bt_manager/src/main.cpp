@@ -1,3 +1,4 @@
+// Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 #include "bt_manager/bt_manager.hpp"
 #include "bt_manager/ros_interface.hpp"
 #include "bt_manager/utils/log.hpp"

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 source /opt/ros/humble/setup.bash
 source ./install/setup.bash

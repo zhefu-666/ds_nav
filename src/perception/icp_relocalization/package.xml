@@ -1,4 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
+<!-- Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md. -->
 <package format="3">
   <name>icp_relocalization</name>
   <version>1.0.0</version>

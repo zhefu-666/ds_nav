@@ -1,8 +1,14 @@
-# BIT RoboMaster Sentry Navigation
+# DS-Nav
 
-[中文文档](README.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+**ROS 2 navigation, match simulation and policy experiments for RoboMaster sentries**
 
-This repository brings together the ROS 2 navigation software and simulation tools for the Beijing Institute of Technology RoboMaster sentry project. You can inspect the path from a LiDAR observation to a chassis command, or run a short rules-based match on a CPU without robot hardware.
+[中文](README.md) · [Navigation guide (Chinese)](NAVIGATION_GUIDE.zh-CN.md) · [Changes](CHANGELOG.md) · [Attribution](UPSTREAM.md) · [Contributing](CONTRIBUTING.md)
+
+This repository is a downstream adaptation of [BIT RoboMaster Sentry Navigation](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72) by the Beijing Institute of Technology RoboMaster team. The upstream project supplied the navigation baseline. DS-Nav extends the workspace with simulation integration, a separate navigation executor, wheel-legged robot profiles, match replay and policy training tools. This distribution is maintained separately and does not imply endorsement by the upstream team.
+
+![Initial state of the six simulated actors in the DS-Nav replay](media/rmul-replay.png)
+
+*Initial replay frame from the one-second CPU example below, seed 27. The match clock reflects the configured game length.*
 
 ## Run the headless demo
 
@@ -56,4 +62,8 @@ The documented robot baseline uses Ubuntu 22.04, ROS 2 Humble and two Livox MID-
 
 If you reproduce a failure, include the revision, seed, command and a small sanitized output sample in an issue. Reports from other robot configurations are especially useful when they identify which calibration or timing assumptions changed.
 
-The repository includes original integration work and third-party components. The root license is Apache 2.0. Preserve upstream notices and check the relevant module licenses before redistribution.
+## Attribution and reuse
+
+The [upstream record](UPSTREAM.md) identifies the shared revision, bundled licenses and unresolved package metadata. The [change log](CHANGELOG.md) links to downstream work. Use the upstream papers for the methods, cite the upstream software for its implementation and identify the precise DS-Nav revision for experiments with this derivative. Do not attribute inherited commit history, field results or algorithms to the downstream maintainers.
+
+The root [Apache 2.0 license](LICENSE) is preserved. Third-party components retain their respective notices and terms. For DS-Nav issues, contact the [downstream project](https://github.com/zhefu-666/ds_nav/issues).

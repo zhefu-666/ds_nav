@@ -1,3 +1,4 @@
+// Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 // Copyright (c) 2020, Samsung Research America
 //
 // Licensed under the Apache License, Version 2.0 (the "License");

@@ -1,3 +1,4 @@
+<!-- Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md. -->
 # 贡献指南 / Contributing
 
 ## 1. 选择分支 / Choose a base

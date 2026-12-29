@@ -38,7 +38,7 @@ git status --short
 
 ### 2.2 安装依赖
 
-先按[README安装章节](README.md#️-安装与构建)准备ROS 2 Humble、编译器、系统库。下列命令会安装系统软件，需在目标机器人上执行：
+先按[技术手册安装章节](NAVIGATION_GUIDE.zh-CN.md#installation)准备ROS 2 Humble、编译器、系统库。下列命令会安装系统软件，需在目标机器人上执行：
 
 ```bash
 source /opt/ros/humble/setup.bash

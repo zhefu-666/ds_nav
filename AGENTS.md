@@ -1,3 +1,4 @@
+<!-- Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md. -->
 # AGENTS.md
 
 # 项目 Agent 行为准则

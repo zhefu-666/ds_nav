@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Cite the exact DS-Nav revision used, the upstream software and the original publications for the methods used. See UPSTREAM.md."
+title: "DS-Nav: ROS 2 navigation, match simulation and policy experiments for RoboMaster sentries"
+type: software
+authors:
+  - name: "DS-Nav contributors"
+repository-code: "https://github.com/zhefu-666/ds_nav"
+license: Apache-2.0
+references:
+  - type: software
+    title: "BIT RoboMaster Sentry Navigation"
+    authors:
+      - name: "北京理工大学追梦战队导航组"
+    repository-code: "https://github.com/Walker152/navi_minco_bit"
+    commit: "8288b7520ecb635bb27f16b0d49e3cf304f37a72"

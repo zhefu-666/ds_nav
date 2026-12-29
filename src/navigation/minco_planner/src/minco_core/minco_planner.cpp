@@ -1,3 +1,4 @@
+// Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 // Corresponding header
 #include "minco_core/minco_planner.hpp"
 #include "nav2_util/node_utils.hpp"

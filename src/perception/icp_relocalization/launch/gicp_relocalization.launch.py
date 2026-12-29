@@ -1,3 +1,4 @@
+# Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription

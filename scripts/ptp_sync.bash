@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 
 # ==========================================
 # PTP 同步脚本
