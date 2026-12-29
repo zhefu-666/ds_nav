@@ -1,6 +1,6 @@
 """Seeded tactical observation and device disturbances, isolated from referee truth."""
 import argparse
-from collections import Counter
+from collections import Counter, namedtuple
 from functools import lru_cache
 import math
 from pathlib import Path
@@ -9,6 +9,8 @@ import random
 import yaml
 
 from rmul.rules_2027 import HZ, SLOTS, TEAMS, other
+
+Contact = namedtuple('Contact', 'pose stamp confidence height', defaults=(None,))
 
 DEFAULT_REALISM = 'league'
 DEFAULT_RACE = True
@@ -68,9 +70,89 @@ class Conditions:
         self.pending = {n: [] for n in game.units}
         self.latest = {n: (-HZ, [0.]*16) for n in game.units}
         self.counts = {n: Counter() for n in game.units}
+        perception = self.cfg.get('role_perception', {})
+        defaults = dict(pose_sigma_m=self.cfg['pose_sigma_m'], yaw_sigma_rad=0.,
+                        range_sigma_m=0., camera_fov_deg=self.cfg['fov_deg'], memory_ticks=0)
+        self.roles = {n: {**defaults, **perception.get('infantry' if u.role == 3 else 'sentry', {})}
+                      for n, u in game.units.items()}
+        share = perception.get('team_share', {})
+        self.share_period_ticks = max(1, round(HZ/share['hz'])) if share.get('hz') else 0
+        if all(u.all_sentry for u in game.units.values()):
+            self.share_period_ticks = 0  # No inter-robot contact relay for sentries.
+        self.grid = share.get('grid_m', .5)
+        self.share_rng = {n: random.Random(f'{seed}:{n}:share') for n in game.units}
+        self.sensor_rng = {n: random.Random(f'{seed}:{n}:camera') for n in game.units}
+        self.memory = {n: {} for n in game.units}
+        self.shared_enemies = {n: {} for n in game.units}
+        self.share_queue = {n: [] for n in game.units}
+        self.contacts = {}
+        self.sample_tick = None
         self.noise = {}
+        self.fixes = {}
         self.stamps = {n: [-HZ]*3 for n in game.units}
         self.advance(game)
+
+    def pose(self, u):
+        if u.name not in self.fixes:
+            _, dx, dy, yaw, _ = self.noise[u.name]
+            x, y, heading = u.pose
+            self.fixes[u.name] = x+dx, y+dy, math.remainder(heading+yaw, math.tau)
+        return self.fixes[u.name]
+
+    def perceive(self, game, gimbal, visible):
+        """Sample every camera together so policy read order cannot affect sharing."""
+        t = game.tick
+        self.sample_tick = t
+        for n, u in game.units.items():
+            cfg, tracks = self.roles[n], self.memory[n]
+            if not u.active_robot:
+                tracks.clear()
+            elif self.noise[n][0] and gimbal[n] is not None and t >= u.blind_until:
+                x, y, heading = self.pose(u)
+                for v, height in visible(game, u, gimbal[n][0], math.radians(cfg['camera_fov_deg']/2)):
+                    dx, dy = v.pose[0]-u.pose[0], v.pose[1]-u.pose[1]
+                    angle = math.atan2(dy, dx) + heading-u.pose[2]
+                    distance = max(0., self.sensor_rng[n].gauss(math.hypot(dx, dy), cfg['range_sigma_m']))
+                    pose = (x+distance*math.cos(angle), y+distance*math.sin(angle),
+                            math.remainder(v.pose[2]+heading-u.pose[2], math.tau))
+                    tracks[v.name] = Contact(pose, t, 1., height)
+            self._age(tracks, t, cfg['memory_ticks'])
+
+        for n, u in game.units.items():
+            shared, pending = self.shared_enemies[n], self.share_queue[n]
+            if not u.active_robot or t < self.until[n]['link']:
+                shared.clear()
+                pending.clear()
+            else:
+                if self.share_period_ticks and t % self.share_period_ticks == 0:
+                    rng = self.share_rng[n]
+                    for m, ally in game.units.items():
+                        if m == n or ally.team != u.team or t < self.until[m]['link']:
+                            continue
+                        if not self.memory[m] or rng.random() < self.cfg['packet_loss']:
+                            continue
+                        due = t + max(1, rng.randint(*self.cfg['delay_ticks']))
+                        for key, track in self.memory[m].items():
+                            xy = tuple(round(a/self.grid)*self.grid for a in track.pose[:2])
+                            pending.append((due, key, Contact(xy, track.stamp, .5)))
+                for due, key, track in pending:
+                    if due <= t and (key not in shared or shared[key].stamp < track.stamp):
+                        shared[key] = track
+                self.share_queue[n] = [p for p in pending if p[0] > t]
+                self._age(shared, t, self.roles[n]['memory_ticks'], .5)
+            pose = self.pose(u)
+            self.contacts[n] = max((*self.memory[n].values(), *shared.values()),
+                                   key=lambda c: (c.stamp, c.confidence, -math.dist(pose[:2], c.pose[:2])),
+                                   default=None)
+
+    @staticmethod
+    def _age(tracks, tick, ttl, weight=1.):
+        for key, track in list(tracks.items()):
+            age = tick-track.stamp
+            if age > ttl:
+                del tracks[key]
+            elif age:
+                tracks[key] = track._replace(confidence=weight*(1-age/(ttl+1)))
 
     def scatter(self, name, pitch, speed):
         rng = self.shot_rng[name]
@@ -93,8 +175,14 @@ class Conditions:
                         self.until[n][key] = t+rng.randint(*cfg['fault_ticks'])
                         stats[key+'_outages'] += 1
             if t % 2 == 0:
-                self.noise[n] = (rng.random() >= cfg['frame_loss'],
-                                 *(rng.gauss(0, cfg['pose_sigma_m']) for _ in range(4)))
+                # Omnidirectional localization at 10 Hz, with a slowly varying heading bias.
+                self.fixes.pop(n, None)
+                role = self.roles[n]
+                camera = rng.random() >= cfg['frame_loss']
+                dx, dy = (rng.gauss(0, role['pose_sigma_m']) for _ in range(2))
+                sigma = role['yaw_sigma_rad']
+                drift = .98*self.noise.get(n, (0.,)*5)[4] + rng.gauss(0, .1*sigma)
+                self.noise[n] = camera, dx, dy, drift+rng.gauss(0, sigma), drift
                 if not self.noise[n][0]:
                     stats['frames_lost'] += 1
             if u.offline or u.ejected or t < self.until[n]['link']:
@@ -142,16 +230,8 @@ class Conditions:
         return dict(link=tick >= until['link'] and age <= HZ//2, age_ticks=age,
                     camera=self.noise[n][0], drive=tick >= until['drive'], feed=tick >= until['feed'])
 
-    def observe(self, u, tick, row, view):
+    def observe(self, u, tick, row):
         n = u.name
         state = self.status(n, tick)
-        camera, x, y, dx, dy = self.noise[n]
-        row[3] += x/6
-        row[4] += y/4
-        if not camera or not view or abs(view[1]) > math.radians(self.cfg['fov_deg']/2):
-            row[14:17] = [False, 0., 0.]
-        else:
-            row[15] += (dx-x)/12
-            row[16] += (dy-y)/8
-        row.extend((camera, self.cfg['pose_sigma_m'], min(state['age_ticks']/HZ, 1.), state['link'],
+        row.extend((state['camera'], self.roles[n]['pose_sigma_m'], min(state['age_ticks']/HZ, 1.), state['link'],
                     self.traction[n], state['drive'], state['feed'], u.buffer/60))

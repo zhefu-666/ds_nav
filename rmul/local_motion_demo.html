@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>RMUL · 局部避障对照</title>
+<style>
+body{background:#101927;color:#e5edf6;font:16px system-ui;max-width:960px;margin:4vh auto;padding:12px}
+canvas{width:100%;background:#172638;border-radius:14px}button,select{background:#264257;color:white;padding:9px;border:0;border-radius:6px}input{width:52%;vertical-align:middle}p{color:#adbed2}
+</style>
+<h2>RMUL　/　局部避障对照</h2>
+<select id="scenario"><option value="block">静态堵路</option><option value="cross">动态横穿</option><option value="empty">空路</option></select>
+<button id="play">暂停</button> <input type="range" min="0" id="slider"> <output id="time"></output>
+<p>青色为行驶轨迹，橙色为障碍，虚线圈为中心间距限制。绿色为预测终点，灰点为淘汰的候选。</p>
+<canvas width="960" height="660" id="plot"></canvas>
+<p>红方 1 号路线节选 · 20 Hz 运动学模拟 · 已知障碍速度 · 无底盘惯性。标题栏显示整段结果，拦截次数按帧计。</p>
+<script>
+const data=/*DATA*/,ctx=plot.getContext('2d');
+let playing=true,i=0;
+function dot(p,r,color,ring=false){
+ ctx.beginPath();ctx.arc(480+(p[0]+3.225)*145,-(p[1]+1.48)*145,r,0,7);
+ ctx.fillStyle=ctx.strokeStyle=color;
+ if(ring){ctx.setLineDash([4,5]);ctx.stroke();ctx.setLineDash([])}else ctx.fill()
+}
+function draw(){
+ const pair=data[scenario.value];slider.max=Math.max(...pair.map(d=>d.frames.length))-1;
+ slider.value=i;time.value=(i/20).toFixed(2)+' s';
+ ctx.clearRect(0,0,960,660);
+ pair.forEach((d,k)=>{
+ ctx.save();ctx.translate(0,330*k+184);ctx.font='17px system-ui';ctx.fillStyle='#eef6ff';
+ ctx.fillText((k?'B   候选速度评分':'A   原路线指令')+'       '+(d.arrived?'到达 ':'超时 ')+d.seconds.toFixed(2)+' s       行程 '+d.length+' m       停止 '+d.stopped.toFixed(2)+' s       拦截 '+d.blocked+' 帧',24,-150);
+ ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(960,0);ctx.strokeStyle='#496077';ctx.stroke();
+ const [p,o,q,opts]=d.frames[Math.min(i,d.frames.length-1)];
+ dot([-.95,-1.48],12,'#fff',true);
+ for(const [a] of d.frames.slice(0,i+1))dot(a,4,'#55e6dc');
+ if(o){dot(o,43,'#ef9553');dot(o,86,'#ef9553',true)}
+ dot(p,43,'#3299bf');dot(p,5,'white');
+ for(const [a,s] of opts)dot(a,5,s===null?'#697687':'#86cfa6');
+ if(opts.length)dot(q,9,'#9aff82');ctx.restore()
+ })}
+scenario.onchange=()=>{i=0;draw()};
+play.onclick=()=>{playing=!playing;play.textContent=playing?'暂停':'播放'};
+slider.oninput=()=>{i=+slider.value;playing=false;play.textContent='播放';draw()};
+draw();setInterval(()=>{if(playing){i=i>=+slider.max?0:i+1;draw()}},50)
+</script>

@@ -165,14 +165,14 @@ class IsolatedPlanner:
 
 class Navigation(Node):
     def __init__(self, profile, library, trace, run_id, live_projection=False, publish_prior=False,
-                 capture_overlay=False):
+                 capture_overlay=False, predictive=False):
         super().__init__('ds_sim_navigation',
                          parameter_overrides=[Parameter('use_sim_time', value=True)])
         self.profile, self.trace, self.run_id = profile, trace, run_id
         self.capture_overlay = capture_overlay
         self.grid = profile.grid()
         self.active_grid = self.grid
-        self.live = LiveProjection(self.grid, profile.clearance) if live_projection else None
+        self.live = LiveProjection(self.grid, profile.clearance, predictive) if live_projection else None
         self.map_revision = None
         self.controller = profile.plugin('controller', profile, library)
         self.height_pub = None
@@ -577,7 +577,7 @@ class Navigation(Node):
                 packed = np.packbits(overlay.safe, axis=None).tobytes()
                 snapshot['safe_mask_base64'] = base64.b64encode(packed).decode('ascii')
             self.record('map_update', revision=overlay.revision, occupied=overlay.occupied_cells,
-                        observation_ns=overlay.stamp_ns, **snapshot)
+                        observation_ns=overlay.stamp_ns, predicted_cells=overlay.predicted_cells, **snapshot)
 
     def control(self):
         now = time.monotonic()
@@ -611,6 +611,11 @@ class Navigation(Node):
             self.finish('CANCELED', 'cancel_requested')
             return
         if not inputs_ready or (not self.planner.ready and task.replacement_deadline is None):
+            if self.live and self.live.predictive:
+                self.record('input_failure', healthy=self.healthy(now), state_valid=measured is not None,
+                            graph=self.owns_graph(), planner=self.planner.ready,
+                            odom_age_ns=stamp-Time.from_msg(self.base.header.stamp).nanoseconds if self.base else None,
+                            map_valid=self.live.valid(now))
             self.finish('FAILED', 'unhealthy_control_input')
             return
         if now >= task.deadline:
@@ -726,6 +731,7 @@ def main():
     parser.add_argument('--library', type=Path, required=True)
     parser.add_argument('--trace', type=Path, required=True)
     parser.add_argument('--run-id', required=True)
+    parser.add_argument('--predict-motion', action='store_true')
     parser.add_argument('--live-projection', action='store_true')
     parser.add_argument('--publish-prior', action='store_true')
     parser.add_argument('--capture-overlay', action='store_true')
@@ -744,7 +750,7 @@ def main():
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     with args.trace.open('x', buffering=1) as trace:
         node = Navigation(Profile(args.profile), args.library.resolve(), trace, args.run_id,
-                          args.live_projection, args.publish_prior, args.capture_overlay)
+                          args.live_projection, args.publish_prior, args.capture_overlay, args.predict_motion)
         try:
             while not stopping and rclpy.ok():
                 rclpy.spin_once(node, timeout_sec=.1)

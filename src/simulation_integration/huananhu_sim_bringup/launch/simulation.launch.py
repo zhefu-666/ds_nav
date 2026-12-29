@@ -111,7 +111,14 @@ def generate_launch_description():
             raise ValueError(f'real_time_factor must be in (0,{factor_limit}]')
         sdf_path = world_sdf.perform(context)
         cleanup = []
-        if engine != 'ogre2' or factor != 1.0 or fast:
+        crossing = os.environ.get('DS_CROSSING_STEP_2MS') == '1'
+        if crossing and not (os.environ.get('IGN_PARTITION', '').startswith('ds_algorithm_')
+                             and os.environ.get('ROS_DOMAIN_ID') in ('218', '219')
+                             and os.environ.get('ROS_LOCALHOST_ONLY') == '1'
+                             and navigation.perform(context) == 'false' and not fast
+                             and headless.perform(context) == 'true' and scene.perform(context) == 'rmul_2027'):
+            raise ValueError('2 ms crossing physics requires isolated headless RMUL')
+        if engine != 'ogre2' or factor != 1.0 or fast or crossing:
             root = ET.parse(sdf_path)
             sensors = root.find(".//plugin[@name='ignition::gazebo::systems::Sensors']/render_engine")
             if sensors is None:
@@ -122,11 +129,11 @@ def generate_launch_description():
             if physics is None:
                 physics = ET.SubElement(world, 'physics', name='simulation_pacing', type='ignored')
                 ET.SubElement(physics, 'max_step_size').text = '0.001'
-            if fast:
+            if fast or crossing:
                 step = physics.find('max_step_size')
                 if step is None:
                     step = ET.SubElement(physics, 'max_step_size')
-                step.text = '0.005'
+                step.text = '0.002' if crossing else '0.005'
             pacing = physics.find('real_time_factor')
             if pacing is None:
                 pacing = ET.SubElement(physics, 'real_time_factor')
@@ -348,6 +355,7 @@ def generate_launch_description():
             return [LogInfo(msg='ERROR: localization did not become ready; navigation was not created.')]
         bundle = load_bundle(context)
         arguments = {'map_mode': map_mode, 'accelerated_sim': accelerated, 'vehicle_stack': vehicle_stack}
+        arguments['moving_weight'] = LaunchConfiguration('moving_weight')
         if bundle:
             arguments['map_yaml'] = bundle['yaml_path']
         return [IncludeLaunchDescription(
@@ -395,6 +403,7 @@ def generate_launch_description():
             DeclareLaunchArgument('render_engine_library', default_value=defaults['render_engine_library']),
             DeclareLaunchArgument('real_time_factor', default_value=defaults['real_time_factor']),
             DeclareLaunchArgument("localization", default_value="true"),
+            DeclareLaunchArgument('moving_weight', default_value='0.0'),
             DeclareLaunchArgument('map_mode', default_value='prior', choices=['prior', 'mapping']),
             DeclareLaunchArgument(
                 "physics_test", default_value="false",

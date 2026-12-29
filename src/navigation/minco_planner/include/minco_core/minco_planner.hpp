@@ -5,6 +5,7 @@
 #include "minco_core/performance/planner_performance_monitor.hpp"
 
 #include <atomic>
+#include <sensor_msgs/msg/point_cloud.hpp>
 #include <limits>
 
 namespace rog_map {
@@ -143,6 +144,10 @@ private:
   // === ROS 2 Interfaces (Publishers, Subscribers, Timers) ===
   rclcpp::Publisher<ros_interfaces::msg::MpcPositionCommand>::SharedPtr opt_path_pub_;
   rclcpp::Publisher<ros_interfaces::msg::MpcPositionCommand>::SharedPtr backup_path_pub_;
+  double moving_clearance_{0.0};
+  double moving_weight_{0.0};
+  rclcpp::Subscription<sensor_msgs::msg::PointCloud>::SharedPtr moving_sub_;
+  sensor_msgs::msg::PointCloud::ConstSharedPtr latest_moving_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
   rclcpp::TimerBase::SharedPtr fsm_timer_;
   rclcpp::TimerBase::SharedPtr safety_timer_;

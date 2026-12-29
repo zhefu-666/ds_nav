@@ -7,6 +7,37 @@ each axle upward in the chassis frame. Floor-to-LiDAR height is 0.38 m minus
 the mean leg compression in metres. Passive low-friction skids limit pitch.
 This model does not implement dynamic balancing.
 
+## Competition CAD visuals
+
+The previous open-source wheel-legged meshes have been removed from both
+descriptions. All STL visuals now use real competition CAD from
+[huananhu_demo](../huananhu_sim_resources/models/huananhu_demo/model.sdf).
+Both files use absolute `file://` paths under
+`/home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/`.
+Update that prefix if the workspace moves.
+
+Four aluminium tubes and the wiring cover form the chassis. Scaled tubes
+and motor mounts represent the sliding supports. Each wheel uses the six
+plates and two rows of rollers from the CAD wheel assembly, aligned with
+the existing axle and scaled to a 70 mm radius. The rollers move with the
+wheel. Contact still uses a single cylinder per wheel.
+
+The original inertial parameters remain in place (6 kg chassis, two 0.5 kg
+sliders, two 0.6 kg wheels and 0.2 kg payload, 8.40 kg total). The URDF
+retains simplified upper-body primitives. The SDF retains 35 upper-body
+CAD visuals.
+
+Four AM02 panels and eight brackets attach to the chassis. The underslung
+yaw assembly uses five parts including the GM6020. Sixteen pitch parts
+include the friction wheels, camera and speed module. The side plates and
+pivot adapters are scaled to span the existing joint offsets. The Mid-360
+and cover sit on the fixed LiDAR mount.
+
+The arena generator in `rmul/gazebo_backend.py` renames `barrel_17_42mm`
+and writes its cylinder radius. That visual stays hidden with shadows off.
+The launcher meshes provide the visible geometry. These changes leave the
+physics, joint limits and sensor poses unchanged.
+
 ## RM arena (source tree only)
 
 From the repository root, with Humble sourced and the existing native and
@@ -89,6 +120,47 @@ python3 src/algorithm_framework/ds_navigation_executor/executor.py \
   --library artifacts/algorithm_framework_20261220/build_isolated/libds_algorithm_sim_native.so \
   --run-id wheel_legged_local --trace "$(mktemp -d)/framework.jsonl"
 ```
+
+## Six folding Huananhu sentries on the RMUL 2027 field
+
+Use `--all-sentry` for the custom six-sentry competition. All slots (1, 3, 7 on
+both teams) have the same articulated chassis, 400 HP, 750 rounds, 100 W
+limit, 260 heat limit and 30 heat/s cooling. Slot numbers remain simulation
+addresses. The official roster differs. The older dual-sentry experiment below
+remains available without this flag.
+
+```bash
+source /opt/ros/humble/setup.bash
+export OPENBLAS_NUM_THREADS=1
+base=$(mktemp -d)
+python3 -B scripts/sim_rmul_3v3.py --all-sentry --red-bt press --blue-bt relay \
+  --realism league --match-speed --gazebo --output "$base/fortress"
+python3 -B scripts/sim_rmul_3v3.py --all-sentry --red-bt press --blue-bt relay \
+  --realism league --match-speed --output "$base/fast"
+python3 -B scripts/rmul_ppo.py --arena 3v3 --all-sentry --rounds 1 --matches 2 \
+  --workers 1 --output "$base/selfplay"
+python3 -B scripts/rmul_ppo.py --arena 3v3 --sentry-bt mix --rounds 1 --matches 6 \
+  --workers 2 --output "$base/training"
+```
+
+- The team trees are `press`, `anchor` and `relay`. Training with `--sentry-bt mix`
+  cycles all three and switches sides for each pair. Training uses the slower
+  kinematic speed profile. Omit `--match-speed` for comparable evaluation.
+  Load a trained team with `--all-sentry --red-team-policy PATH --blue-bt anchor`.
+  The first three historical input bits still encode slots in order. Models
+  saved before `huananhu_fold_v1` must be retrained for this roster.
+- The slot 7 route crosses the tunnel. Slot 3 guards the ground approach
+  because the raised deck has no ramp. All six have the same fold interlock.
+  Replay displays the mechanism angle and estimated height. Check
+  `posture_ready`, `roof_clearance_m`, `flywheel_fraction` and `launcher` in
+  frames.jsonl. Clearance is relative to the nominal floor. A positive value
+  does not establish safe physical clearance on hardware.
+- Fortress drives the original CAD joints with feedback and uses gravity,
+  simplified wheel contacts and a velocity-controlled base. The fast backend
+  samples CAD support vertices along the commanded folding trajectory.
+  Both use software projectile collision and referee events. Camera observations,
+  friction, drag, spin-up and actuator response are simulation assumptions.
+  The visualization is a 2D match replay. No hardware actuation is involved.
 
 ## Custom dual-sentry 3V3 on the RMUL 2027 field
 

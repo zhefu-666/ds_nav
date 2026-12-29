@@ -380,3 +380,30 @@ def test_delayed_cancel_cannot_stop_a_replacement_goal():
     assert not response.success and not task.cancel_requested
     response = Navigation.cancel_goal(node, None, Trigger.Response(), 'second')
     assert response.success and response.message == 'second' and task.cancel_requested
+
+
+def test_projection_prediction_is_transient_and_opt_in():
+    from types import SimpleNamespace
+    from live_projection import Projection, fuse
+
+    free = np.ones((32, 32), dtype=bool)
+    grid = SimpleNamespace(width=32, height=32, cell=.05, prior_free=free,
+                           safe=free, origin=(0., 0.))
+
+    def frame(stamp, x):
+        cells = np.zeros(free.shape, dtype=np.int8)
+        if x is not None:
+            cells[12:16, x] = 100
+        return Projection(stamp, 0., 32, 32, .05, (0., 0.), (0., 0.), 0., cells.tobytes())
+
+    initial = fuse(grid, frame(1_000_000_000, 10), .1, predictive=True)
+    moved = frame(1_500_000_000, 12)
+    baseline = fuse(grid, moved, .1, initial)
+    result = fuse(grid, moved, .1, initial, predictive=True)
+    assert result.predicted_cells > 0 and not baseline.predicted_cells
+    assert baseline.safe[13, 18] and not result.safe[13, 18]
+    assert np.array_equal(baseline.observed_occupied, result.observed_occupied)
+    assert np.all(~result.safe | baseline.safe)
+    assert fuse(grid, frame(1_600_000_000, None), .1, result, predictive=True).safe.all()
+    for stamp, x in ((1_500_000_000, 10), (2_000_000_000, 12)):
+        assert not fuse(grid, frame(stamp, x), .1, initial, predictive=True).predicted_cells

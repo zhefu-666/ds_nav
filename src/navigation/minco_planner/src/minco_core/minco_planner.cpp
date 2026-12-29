@@ -348,6 +348,17 @@ void MincoPlanner::configure(const nav2_util::LifecycleNode::WeakPtr & parent,
   node->get_parameter(prefix + "lidar_offset_x", lidar_offset_x_);
   node->get_parameter(prefix + "lidar_offset_y", lidar_offset_y_);
 
+  const auto moving_key = prefix + "minco_optimizer.moving_weight";
+  nav2_util::declare_parameter_if_not_declared(node, moving_key, rclcpp::ParameterValue(0.0));
+  node->get_parameter(moving_key, moving_weight_);
+  if (std::isfinite(moving_weight_) && moving_weight_ > 0.0) {
+    moving_sub_ = node->create_subscription<sensor_msgs::msg::PointCloud>(
+      "dynamic_tracks", rclcpp::SensorDataQoS().keep_last(1),
+      [this](sensor_msgs::msg::PointCloud::ConstSharedPtr msg) {
+        std::atomic_store(&latest_moving_, msg);
+      });
+  }
+
   // Odometry topic
   std::string odom_topic = "/odom";
   nav2_util::declare_parameter_if_not_declared(
@@ -371,6 +382,7 @@ void MincoPlanner::configure(const nav2_util::LifecycleNode::WeakPtr & parent,
   nav2_util::declare_parameter_if_not_declared(
     node, prefix + "minco_optimizer.safe_dist", rclcpp::ParameterValue(0.3));
   node->get_parameter(prefix + "minco_optimizer.safe_dist", minco_config.safe_dist);
+  moving_clearance_ = minco_config.safe_dist;
 
   double collision_dist = minco_config.safe_dist;
   nav2_util::declare_parameter_if_not_declared(
@@ -633,6 +645,8 @@ void MincoPlanner::deactivate()
 void MincoPlanner::cleanup()
 {
   active_.store(false);
+  moving_sub_.reset();
+  std::atomic_store(&latest_moving_, sensor_msgs::msg::PointCloud::ConstSharedPtr{});
   planner_perf_monitor_.close();
 
   on_set_parameters_callback_handle_.reset();
@@ -1159,6 +1173,33 @@ bool MincoPlanner::ReplanLocal(const geometry_msgs::msg::PoseStamped & current_p
       std::chrono::duration<double, std::milli>(opt_start_steady - replan_start).count();
   }
   auto opt_start_time = clock_->now().seconds();
+  // Freeze one observation for all L-BFGS evaluations in this replan.
+  if (moving_sub_) {
+    std::vector<MincoOptimizer::MovingObstacle> moving;
+    const auto msg = std::atomic_load(&latest_moving_);
+    if (msg && msg->header.stamp.sec >= 0 && msg->header.frame_id == planning_frame_ && msg->points.size() <= 16 &&
+      msg->channels.size() == 4) {
+      const double age = opt_start_time - rclcpp::Time(msg->header.stamp).seconds();
+      const auto & c = msg->channels;
+      if (age >= 0.0 && age < 0.25 && c[0].name == "vx" && c[1].name == "vy" &&
+        c[2].name == "radius" && c[3].name == "confidence" &&
+        std::all_of(c.begin(), c.end(), [&](const auto & ch) {
+          return ch.values.size() == msg->points.size();
+        })) {
+        for (size_t k = 0; k < msg->points.size(); ++k) {
+          const auto & p = msg->points[k];
+          const Eigen::Vector2d v(c[0].values[k], c[1].values[k]);
+          const double radius = c[2].values[k], confidence = c[3].values[k];
+          if (std::isfinite(p.x) && std::isfinite(p.y) && v.norm() <= 6.0 &&
+            radius > 0.0 && radius <= 1.0 && confidence > 0.0 && confidence <= 1.0) {
+            moving.push_back({Eigen::Vector2d(p.x, p.y) + age * v, v,
+              moving_clearance_ + radius, moving_weight_ * confidence * (1.0 - age / 0.25)});
+          }
+        }
+      }
+    }
+    minco_optimizer_->setObstacles(std::move(moving));
+  }
   double final_cost =
     minco_optimizer_->optimize(sparse_path, start_state, end_state, local_vmaxs, opt_traj);
   if (perf) {

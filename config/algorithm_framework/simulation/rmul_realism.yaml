@@ -1,6 +1,10 @@
 # Simulation presets. Delays and outage lengths are in 50 ms referee ticks.
 # speed_sigma (m/s) is the Gaussian scale before folding the simulated speed loss.
 normal:
+  role_perception:
+    sentry: {camera_fov_deg: 75, pose_sigma_m: 0.04, yaw_sigma_rad: 0.018, range_sigma_m: 0.045, memory_ticks: 10}
+    infantry: {camera_fov_deg: 65, pose_sigma_m: 0.075, yaw_sigma_rad: 0.035, range_sigma_m: 0.075, memory_ticks: 6}
+    team_share: {hz: 5, grid_m: 0.5}
   rfid_hz: 10
   rfid_loss: 0.03
   rfid_speed_gain: 0.08
@@ -23,6 +27,10 @@ normal:
   fault_probability: {link: 0.005, drive: 0.002, feed: 0.003}
   fault_ticks: [10, 30]
 stress:
+  role_perception:
+    sentry: {camera_fov_deg: 60, pose_sigma_m: 0.14, yaw_sigma_rad: 0.045, range_sigma_m: 0.085, memory_ticks: 6}
+    infantry: {camera_fov_deg: 55, pose_sigma_m: 0.2, yaw_sigma_rad: 0.075, range_sigma_m: 0.13, memory_ticks: 4}
+    team_share: {hz: 2, grid_m: 0.5}
   rfid_hz: 5
   rfid_loss: 0.10
   rfid_speed_gain: 0.12
@@ -46,6 +54,10 @@ stress:
 # Communication protocol section 1.1. 0.5% is a simulation choice below 1%.
 # 2/3 ticks are sampled at 40/60% to average 130 ms.
 league:
+  role_perception:
+    sentry: {camera_fov_deg: 90, pose_sigma_m: 0.02, yaw_sigma_rad: 0.009, range_sigma_m: 0.025, memory_ticks: 12}
+    infantry: {camera_fov_deg: 80, pose_sigma_m: 0.04, yaw_sigma_rad: 0.02, range_sigma_m: 0.045, memory_ticks: 8}
+    team_share: {hz: 10, grid_m: 0.5}
   rfid_hz: 20
   rfid_loss: 0.01
   rfid_speed_gain: 0.05
@@ -67,6 +79,10 @@ league:
   fault_probability: {}
   fault_ticks: [0, 0]
 poor_link:
+  role_perception:
+    sentry: {camera_fov_deg: 90, pose_sigma_m: 0.02, yaw_sigma_rad: 0.009, range_sigma_m: 0.025, memory_ticks: 12}
+    infantry: {camera_fov_deg: 80, pose_sigma_m: 0.04, yaw_sigma_rad: 0.02, range_sigma_m: 0.045, memory_ticks: 8}
+    team_share: {hz: 5, grid_m: 0.5}
   rfid_hz: 10
   rfid_loss: 0.05
   rfid_speed_gain: 0.08

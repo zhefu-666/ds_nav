@@ -37,6 +37,8 @@ def rfid_drop_probability(base_loss, speed_m_s=0.0, heading_offset_rad=0.0,
 
 
 def effective_rfid_height_mm(u, base_height_mm):
+    if hasattr(u, "lg_reader_mm"):
+        return u.lg_reader_mm
     if base_height_mm is None:
         return None
     if not u.wheel_legged or u.compression is None:
@@ -136,9 +138,15 @@ class Unit:
     def rid(self):
         return self.slot + (100 if self.team == 'blue' else 0)
 
+    all_sentry: bool = False
+    fold_rad: float = math.radians(81)
+    fold_request: float = math.radians(81)
+    posture_ready: bool = True
+    base_z: float | None = None
+
     def __post_init__(self):
-        self.role = {1: 7, 3: 3, 7: 7}[self.slot]
-        self.wheel_legged = self.slot == 7
+        self.role = 7 if self.all_sentry else {1: 7, 3: 3, 7: 7}[self.slot]
+        self.wheel_legged = self.slot == 7 and not self.all_sentry
         self.model = 'wheel_legged_v1' if self.wheel_legged else 'huananhu_demo'
         self.max_hp, self.power, self.limit, self.capacity, self.cooling = SPECS[self.role]
         if self.role == 7:
@@ -157,16 +165,20 @@ class Unit:
 
 
 class League:
-    def __init__(self, loadouts=None, rfid_height_mm=None, *, rfid_period_ticks=1,
+    def __init__(self, loadouts=None, rfid_height_mm=None, *, all_sentry=False, rfid_period_ticks=1,
                  rfid_loss=0.0, rfid_speed_gain=0.0, rfid_angle_gain=0.0, rfid_seed=0):
         if rfid_height_mm is not None and not 0 <= rfid_height_mm <= 100:
             raise ValueError('RFID height must be 0..100 mm')
         self.rfid_height_mm = rfid_height_mm
         self.tick = 0
-        self.units = {f'{t}_{n}': Unit(t, n, mirror(START[n], t)) for t in TEAMS for n in SLOTS}
+        self.units = {f'{t}_{n}': Unit(t, n, mirror(START[n], t), all_sentry=all_sentry) for t in TEAMS for n in SLOTS}
         self.loadouts = {}
         for team in TEAMS:
             chassis, launcher = (loadouts or {}).get(team, ('hp', 'cooling'))
+            if all_sentry:
+                if (chassis, launcher) != ('hp', 'cooling'):
+                    raise ValueError('infantry loadouts unavailable for all-sentry games')
+                continue
             u = self.units[team+'_3']
             if chassis not in ('hp', 'power') or launcher not in ('cooling', 'burst'):
                 raise ValueError('invalid infantry selection')
@@ -430,7 +442,10 @@ class League:
         if u.zone_ticks > 3*HZ and (u.zone_ticks-3*HZ-1) % (10*HZ) == 0:
             self.penalty('yellow', u.name)
         u.roof_clearance_m = None
-        if u.active_robot and u.wheel_legged and u.compression is not None:
+        if u.active_robot and u.all_sentry:
+            from rmul.folding import clearance, height
+            u.roof_clearance_m = clearance(u.pose, height(u))
+        elif u.active_robot and u.wheel_legged and u.compression is not None:
             from rmul.field import tunnel_clearance_m
             height = (max(0.20, min(0.38, 0.38 - u.compression))
                       + attitude_height_margin_m(u.pitch_rad, u.roll_rad))

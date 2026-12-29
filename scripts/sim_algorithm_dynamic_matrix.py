@@ -44,7 +44,9 @@ def summarize(profile, fixtures, paths):
                 row['issues'].append('live_mapping_or_bag_evidence_missing')
             common = {key: value for key, value in manifest.items()
                       if key not in (fixture_path, str(run / 'rog_map.yaml'))}
-            provenance = common, map_params, comparable_commands(report)
+            provenance = (common, map_params, comparable_commands(report),
+                          '--predict-motion' in report['commands']['framework'],
+                          report.get('crossing_step_2ms', False))
             if first_provenance is None:
                 first_provenance = provenance
             elif first_provenance != provenance:

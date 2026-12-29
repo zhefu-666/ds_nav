@@ -208,11 +208,13 @@ def model_check(scene):
                     half = axis*float(shape.findtext('length'))/2 + np.sqrt(np.maximum(0,1-axis**2))*float(shape.findtext('radius'))
                 elif shape.tag == 'sphere':
                     half = float(shape.findtext('radius'))
+                elif shape.tag == 'mesh' and part.tag == 'visual':
+                    continue
                 else:
                     raise ValueError(f'unchecked geometry {shape.tag}')
                 bounds.extend([tf[:3,3]-half,tf[:3,3]+half])
         size = np.ptp(bounds,axis=0)*1000
-        plates = sum(v.get('name','').startswith('armor_') for v in m.iter('visual'))
+        plates = sum(v.get('name','') in {'armor_front', 'armor_back', 'armor_left', 'armor_right'} for v in m.iter('visual'))
         launchers = len(m.findall(".//visual[@name='barrel_17mm']"))
         result[name] = dict(sdf_mass_kg=round(mass,3), initial_mm=size.round(2).tolist(),
                             initial_within_600=bool(max(size)<=600), armor_count=plates,

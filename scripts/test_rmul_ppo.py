@@ -151,3 +151,41 @@ def test_dual_sentry_rejects_previous_roster(tmp_path, width, version):
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError, match='dual-sentry'):
         TeamPolicy.load(path)
+
+
+def test_sentry_tree_priorities_and_masks():
+    from rmul.sentry_bt import SentryTree
+    from rmul.team_policy import FEATURES, ACTIONS
+    x = np.zeros((3, len(FEATURES)))
+    x[:, :3] = np.eye(3)
+    for key in ('hp', 'remaining', 'near_here', 'hp7'):
+        x[:, FEATURES.index(key)] = 1
+    mask = np.ones((3, len(ACTIONS)), dtype=bool)
+    for style, expected in [('press', ['flank', 'hold', 'engage']),
+                            ('anchor', ['engage', 'hold', 'engage']),
+                            ('relay', ['hold', 'flank', 'flank'])]:
+        tree = SentryTree(style)
+        assert [ACTIONS[i] for i in tree.select(x, mask)] == expected
+        weak = x.copy()
+        weak[:, FEATURES.index('hp')] = .2
+        assert all(ACTIONS[i] == 'retreat_heal' for i in tree.select(weak, mask))
+        assert all(ACTIONS[i] == 'hold' for i in tree.select(weak, mask & [0, 0, 1, 0]))
+
+
+def test_sentry_roster_and_actor_roundtrip(tmp_path):
+    from rmul.arena import Arena
+    from rmul.team_policy import TeamPolicy, FEATURES
+    arena = Arena(all_sentry=True, trees={'red': 'relay'}, match_speed=True)
+    assert all(u.role == 7 and u.ammo == 750 for u in arena.game.units.values())
+    assert Arena().game.units['red_3'].role == 3
+    arena.step()
+    assert arena.sources['red_3'] == 'bt'
+    assert all(not u.wheel_legged and u.model == 'huananhu_demo' for u in arena.game.units.values())
+    assert np.linalg.norm(arena.velocity['red_1'][:2]) <= 1.2
+    assert np.linalg.norm(arena.actual_vel['red_1']) <= 1.5/20
+    path = tmp_path/'actor.json'
+    TeamPolicy([np.zeros((2, len(FEATURES))), np.zeros(2), np.zeros((4, 2)), np.zeros(4)],
+               all_sentry=True).save(path)
+    assert Arena(all_sentry=True, teams={'red': path}).teams['red'].all_sentry
+    with pytest.raises(ValueError, match='roster'):
+        Arena(teams={'red': path})

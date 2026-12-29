@@ -61,6 +61,12 @@ def run(args):
     environment = dict(os.environ, ROS_DOMAIN_ID=str(args.domain), ROS_LOCALHOST_ONLY='1',
                        IGN_PARTITION=partition, GZ_PARTITION=partition, IGN_IP='127.0.0.1',
                        GZ_IP='127.0.0.1', PYTHONDONTWRITEBYTECODE='1', OPENBLAS_NUM_THREADS='1')
+    if args.crossing_step_2ms:
+        if not crossing or args.domain not in (218, 219):
+            raise ValueError('2 ms physics requires the isolated live crossing bench')
+        environment['DS_CROSSING_STEP_2MS'] = '1'
+    else:
+        environment.pop('DS_CROSSING_STEP_2MS', None)
     bag_core_topics = ['/clock', '/tf', '/tf_static', '/sim/base_odom',
                        '/sim/localization_valid', '/sim/posture_ready', '/sim/control_status',
                        '/sim/control_mode', '/sim/auto_cmd_vel', '/sim/actuator_cmd_vel',
@@ -77,6 +83,7 @@ def run(args):
     owned = {}
     leftovers = []
     report = {'domain': args.domain, 'partition': partition, 'error': None, 'escalations': []}
+    report['crossing_step_2ms'] = args.crossing_step_2ms
     watched = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
     stop = None
 
@@ -174,6 +181,7 @@ def run(args):
         start('framework', python(FRAMEWORK / 'executor.py', '--profile', profile,
                                   '--library', library, '--trace', directory / 'framework.jsonl',
                                   '--run-id', directory.name,
+                                  *(['--predict-motion'] if args.predict_motion else []),
                                   *(['--live-projection'] if args.live_map else []),
                                   *(['--capture-overlay'] if args.live_map and args.record_bag else []),
                                   *(['--publish-prior'] if args.tunnel_goal else [])))
@@ -338,6 +346,8 @@ def main():
     parser.add_argument('--pacing', type=float, default=.4)
     parser.add_argument('--profile', type=Path, default=PROFILES / 'b_static_sim.yaml')
     parser.add_argument('--map-host', type=Path, help='run standalone ROGMap in observation mode')
+    parser.add_argument('--crossing-step-2ms', action='store_true', help='use 2 ms Fortress physics in the live crossing bench')
+    parser.add_argument('--predict-motion', action='store_true', help='predict compact live ROGMap clusters')
     parser.add_argument('--live-map', action='store_true',
                         help='apply fresh ROGMap occupancy to planning and control')
     parser.add_argument('--tunnel-goal', type=float, nargs=3, metavar=('X', 'Y', 'YAW'))
@@ -352,6 +362,8 @@ def main():
     parser.add_argument('--record-bag', action='store_true')
     parser.add_argument('--cases', type=Path, default=PROFILES / 'b_static_development_cases.json')
     args = parser.parse_args()
+    if args.predict_motion and not args.live_map:
+        parser.error('--predict-motion requires --live-map')
     if args.wheel_proportional_gain is not None and (
             not args.tunnel_goal or not math.isfinite(args.wheel_proportional_gain)
             or not 0. < args.wheel_proportional_gain <= 2.):

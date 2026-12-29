@@ -431,6 +431,15 @@ def evaluate(monitor, duel, profiles):
     return checks, graph
 
 
+def prefer_nvidia_gpu_env():
+    """Prefer NVIDIA discrete GPU for Gazebo EGL/GLX rendering when present."""
+    vendor = Path('/usr/share/glvnd/egl_vendor.d/10_nvidia.json')
+    if vendor.is_file():
+        os.environ.setdefault('__NV_PRIME_RENDER_OFFLOAD', '1')
+        os.environ.setdefault('__GLX_VENDOR_LIBRARY_NAME', 'nvidia')
+        os.environ.setdefault('__EGL_VENDOR_LIBRARY_FILENAMES', str(vendor))
+
+
 def stop_group(process):
     for sig, wait in ((signal.SIGINT, 4.), (signal.SIGTERM, 2.), (signal.SIGKILL, 1.)):
         try:
@@ -464,6 +473,7 @@ def run(args, profiles, spawns=SPAWNS, controller=Duel, assess=evaluate):
         or getattr(args, 'record_dataset', None) or getattr(args, 'teleop_script', None)
         or getattr(args, 'keyboard', False))
     partition = f'rm_duel_{os.getpid()}_{time.time_ns()}'
+    prefer_nvidia_gpu_env()
     os.environ.update(ROS_DOMAIN_ID='219', ROS_LOCALHOST_ONLY='1', ROS_LOG_DIR=str(directory / 'ros'),
                       IGN_PARTITION=partition, GZ_PARTITION=partition, IGN_IP='127.0.0.1', GZ_IP='127.0.0.1',
                       IGN_GAZEBO_RESOURCE_PATH=str(RESOURCES / 'models'), OPENBLAS_NUM_THREADS='1',

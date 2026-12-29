@@ -71,3 +71,6 @@ gz_log/
 
 # Large simulation run artifacts (never track or snapshot)
 artifacts/
+
+# External RM-Arena/Arena-1 local evaluation checkout (separate license & large Rust build artifacts)
+Arena-1/

@@ -5,6 +5,8 @@ import json
 import math
 from pathlib import Path
 
+from rmul.sentry_bt import STYLES, SentryTree
+
 import numpy as np
 import torch
 from torch import nn
@@ -166,7 +168,7 @@ def team_rollout(job):
     """One match. Sample one side against a frozen opponent and keep its three trajectories."""
     from learning.team_env import TeamEnv
     current, rival, side, seed, realism, controls, rfid_height_mm, race = job
-    env = TeamEnv(realism, rfid_height_mm, race=race)
+    env = TeamEnv(realism, rfid_height_mm, race=race, all_sentry=current.all_sentry)
     x, masks = env.reset(seed)
     team = ('red', 'blue')[side]
     if controls:
@@ -219,7 +221,8 @@ def team_update(actor, critic, optimizer, matches):
 
 
 def train_teams(directory, seed, rounds, matches, workers, realism=DEFAULT_REALISM,
-                controls=None, rfid_height_mm=None, *, race=DEFAULT_RACE):
+                controls=None, rfid_height_mm=None, *, race=DEFAULT_RACE, sentry_bt=None, all_sentry=False):
+    all_sentry = all_sentry or bool(sentry_bt)
     from concurrent.futures import ProcessPoolExecutor
     from learning.team_env import ACTIONS, FEATURES, FEATURES_V2, PERIOD, TeamPolicy
     from rmul.rules_2027 import END, HZ
@@ -241,7 +244,7 @@ def train_teams(directory, seed, rounds, matches, workers, realism=DEFAULT_REALI
     actor = network(len(ACTIONS), len(features))
     critic = network(1, len(features))
     optimizer = torch.optim.Adam([*actor.parameters(), *critic.parameters()], lr=.001)
-    config = dict(arena='3v3', roster='dual_sentry', seed=seed, rounds=rounds, matches=matches, workers=workers,
+    config = dict(arena='3v3', roster='all_sentry' if all_sentry else 'dual_sentry', sentry_bt=sentry_bt, seed=seed, rounds=rounds, matches=matches, workers=workers,
                   realism=realism, opponent_controls=controls.name if controls else None, rfid_height_mm=rfid_height_mm,
                   actions=ACTIONS, features=features, decision_ticks=PERIOD, ticks=END, hz=HZ,
                   gamma=GAMMA, gae_lambda=LAMBDA, race=race, torch=torch.__version__, numpy=np.__version__,
@@ -249,7 +252,7 @@ def train_teams(directory, seed, rounds, matches, workers, realism=DEFAULT_REALI
     (directory/'config.json').write_text(json.dumps(config, indent=2)+'\n')
 
     def snapshot():
-        return TeamPolicy([p.detach().numpy().copy() for p in actor.parameters()])
+        return TeamPolicy([p.detach().numpy().copy() for p in actor.parameters()], all_sentry=all_sentry)
 
     history = {}
     with ProcessPoolExecutor(max_workers=min(workers, matches)) as pool, (directory/'training.jsonl').open('x', buffering=1) as log:
@@ -262,8 +265,14 @@ def train_teams(directory, seed, rounds, matches, workers, realism=DEFAULT_REALI
             for _ in range(matches//2):
                 key = int(rng.choice(list(history)[-4:]))
                 pair_seed = int(rng.integers(2**31))
+                if sentry_bt:
+                    key = (STYLES[(iteration*matches//2 + len(opponents)) % len(STYLES)]
+                           if sentry_bt == 'mix' else sentry_bt)
+                    rival = SentryTree(key)
+                else:
+                    rival = history[key]
                 opponents.append(key)
-                jobs.extend((current, history[key], side, pair_seed, realism, controls, rfid_height_mm, race) for side in (0, 1))
+                jobs.extend((current, rival, side, pair_seed, realism, controls, rfid_height_mm, race) for side in (0, 1))
             games = list(pool.map(team_rollout, jobs))
             stats = team_update(actor, critic, optimizer, games)
             row = dict(round=iteration+1, opponents=opponents, matches=[g for _, g in games], **stats)
@@ -280,17 +289,22 @@ if __name__ == '__main__':
     parser.add_argument('--matches', type=int, default=8, help='even number per round')
     parser.add_argument('--arena', choices=('duel', '3v3'), default='duel')
     add_environment_args(parser)
+    parser.add_argument('--all-sentry', action='store_true', help='use six folding sentries in 3v3 self-play')
+    parser.add_argument('--sentry-bt', choices=(*STYLES, 'mix'), help='3v3 all-sentry BT opponent')
     parser.add_argument('--opponent-controls', type=Path, help='3v3 only, replay controls on the frozen side')
     parser.add_argument('--workers', type=int, default=4, help='parallel CPU matches in 3v3')
     parser.add_argument('--steps', type=int, help='duel only, default 520')
     parser.add_argument('--progress-weight', type=float, default=0., help='bonus per new metre toward flank')
     args = parser.parse_args()
+    if (args.all_sentry or args.sentry_bt) and (args.arena != '3v3' or args.opponent_controls):
+        parser.error('folding sentry training requires 3v3 without control replay')
     if args.arena == '3v3':
         resolve_environment(parser, args)
         if args.steps is not None or args.progress_weight:
             parser.error('3v3 uses full matches and referee rewards')
         train_teams(args.output, args.seed, args.rounds, args.matches, args.workers, args.realism,
-                    args.opponent_controls, args.rfid_height_mm, race=args.race)
+                    args.opponent_controls, args.rfid_height_mm, race=args.race, sentry_bt=args.sentry_bt,
+                    all_sentry=args.all_sentry)
     else:
         if (args.realism not in (None, 'ideal') or args.race is not None
                 or args.opponent_controls or args.rfid_height_mm is not None):

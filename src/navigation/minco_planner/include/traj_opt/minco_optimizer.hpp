@@ -81,6 +81,17 @@ public:
 
   void setInitPsAndTs(const vec_Vec3f & init_ps, const VecDf & init_ts);
 
+  struct MovingObstacle
+  {
+    Eigen::Vector2d center, velocity;
+    double clearance, weight;
+  };
+
+  void setObstacles(std::vector<MovingObstacle> obstacles)
+  {
+    opt_vars_.obstacles = std::move(obstacles);
+  }
+
   void setMap(const std::shared_ptr<rog_map::MapQueryInterface> & map) { opt_vars_.map = map; }
 
   int lastIterationCount() const { return last_iteration_count_; }
@@ -96,6 +107,7 @@ public:
     geometry_utils::Trajectory & out_traj);
 
 private:
+  friend struct MovingCostTest;
   // === Internal Types ===
   // --- Optimization Runtime Variables ---
   struct OptVars
@@ -109,6 +121,7 @@ private:
     double integral_res;
     bool default_init{true};
 
+    std::vector<MovingObstacle> obstacles;
     // Environment map pointer.
     std::shared_ptr<rog_map::MapQueryInterface> map;
 
@@ -164,6 +177,7 @@ private:
     const VecDf & magnitudeBounds,
     const VecDf & local_magnitudes,
     const VecDf & penaltyWeights,
+    const std::vector<MovingObstacle> & obstacles,
     double & cost,
     VecDf & partialGradByTimes,
     MatD3f & partialGradByCoeffs,

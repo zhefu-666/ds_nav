@@ -12,9 +12,11 @@ import yaml
 
 from rmul.rules_2027 import BENCH, END, HZ, League, START, SUPPLY, TEAMS, ZONES, inside, mirror, other
 from rmul.tactics import ROOT
+from rmul import folding
 from rmul.field import BOXES, field_report, overview, passable
 from rmul.match import prepare, scenarios, series_result, export_wire
 from rmul.conditions import Conditions, add_environment_args, resolve_environment
+from rmul.sentry_bt import STYLES, SentryTree
 from rmul.control import Operator, autonomous
 from rmul.team_policy import ACTIONS, AGENTS, PERIOD, VERSION_V2, TeamPolicy, inputs
 from learning.decision_interface import INTENTS, ScriptedOrOnnxRlPolicy, TacticalObservation
@@ -49,7 +51,14 @@ def crouch(u):
 
 
 def armor_z(u):
+    if hasattr(u, "lg_armor_z"):
+        return u.lg_armor_z
     x, y = mirror(u.pose[:2], u.team)
+    if u.all_sentry:
+        # Fixed chassis armor, independent of the moving upper assembly.
+        if u.base_z is not None:
+            return u.base_z + .134
+        return .2145
     if u.role == 3 and -3.5 <= x <= -1.5 and 0 <= y <= 4.06:
         return .595
     if u.wheel_legged and u.compression is not None:
@@ -64,7 +73,10 @@ GRAVITY = 9.81
 
 def pivot(u):
     x, y, yaw = u.pose
-    return x+.09*math.cos(yaw), y+.09*math.sin(yaw), armor_z(u)-.075
+    z = armor_z(u)-.075
+    if u.all_sentry:
+        z += folding.height(u)-folding.PROFILE['cad_height_m']
+    return x+.09*math.cos(yaw), y+.09*math.sin(yaw), z
 
 
 def first_body(units, shooter, start, end):
@@ -99,26 +111,21 @@ def first_body(units, shooter, start, end):
     return nearest
 
 
-def sight(game, u):
-    """Choose a visible opponent. Teammates and wrecks also occlude the shot."""
+def visible(game, u, camera=0., half_fov=math.pi):
+    """Camera geometry only. Teammates and wrecks also occlude the shot."""
     origin = pivot(u)
     candidates = sorted((v for v in game.units.values() if v.team != u.team and v.active_robot),
                         key=lambda v: math.dist(u.pose[:2], v.pose[:2]))
     for target in candidates:
-        yaw, point = aim_at((*origin[:2], u.pose[2]), target.pose)
+        bearing = math.atan2(target.pose[1]-origin[1], target.pose[0]-origin[0])
+        if abs(math.remainder(bearing-u.pose[2]-camera, math.tau)) > half_fov:
+            continue
+        _, point = aim_at((*origin[:2], u.pose[2]), target.pose)
         end = (*point, armor_z(target))
         d = math.dist(origin, end)
         if d < .1 or not clear(origin, end):
             continue
         direction = tuple((b-a)/d for a, b in zip(origin, end))
-        # Estimate gravity drop from the muzzle, excluding travel inside the barrel.
-        horizontal = math.dist(origin[:2], point)
-        pitch = math.asin(direction[2])
-        for _ in range(2):
-            duration = max(0., horizontal/math.cos(pitch)-BARREL)/u.limit
-            pitch = math.atan2(end[2]-origin[2]+.5*GRAVITY*duration**2, horizontal)
-        if abs(pitch) > .18:
-            continue
         for v in game.units.values():
             if v is u or v is target:
                 continue
@@ -127,29 +134,74 @@ def sight(game, u):
             if 0 < along < d and sum(x*x for x in delta)-along**2 < .2**2:
                 break
         else:
-            return target, yaw, pitch, d, direction
+            yield target, end[2]
+
+
+def firing_view(u, pose, target, height):
+    x, y, heading = pose
+    origin = x+.09*math.cos(heading), y+.09*math.sin(heading), pivot(u)[2]
+    yaw, point = aim_at((*origin[:2], heading), target.pose)
+    end = (*point, height)
+    d = math.dist(origin, end)
+    if d < .1:
+        return None
+    direction = tuple((b-a)/d for a, b in zip(origin, end))
+    # Estimate gravity drop from the muzzle, excluding travel inside the barrel.
+    horizontal = math.dist(origin[:2], point)
+    pitch = math.asin(direction[2])
+    for _ in range(2):
+        duration = max(0., horizontal/math.cos(pitch)-BARREL)/u.limit
+        drop = .5*GRAVITY*duration**2
+        if u.all_sentry:
+            # Drag increases travel time. Use the same integrator as flight.
+            p, v = (BARREL*math.cos(pitch), 0., BARREL*math.sin(pitch)), (
+                u.limit*math.cos(pitch), 0., u.limit*math.sin(pitch))
+            for _ in range(HZ*folding.SUBSTEPS):
+                nxt, v = folding.advance(p, v, 1/(HZ*folding.SUBSTEPS))
+                if nxt[0] >= horizontal:
+                    z = p[2]+(nxt[2]-p[2])*(horizontal-p[0])/(nxt[0]-p[0])
+                    drop = horizontal*math.tan(pitch)-z
+                    break
+                p = nxt
+        pitch = math.atan2(end[2]-origin[2]+drop, horizontal)
+    if abs(pitch) <= .18:
+        return target, yaw, pitch, d, direction
+    return None
+
+
+def sight(game, u):
+    for target, height in visible(game, u):
+        view = firing_view(u, u.pose, target, height)
+        if view:
+            return view
     return None
 
 
 class Arena:
     """Shared rules and tactics. Gazebo supplies measured poses in place of kinematic motion."""
-    sight = staticmethod(sight)
+    def sight(self, game, u):
+        return self.view(u) if self.conditions else sight(game, u)
 
     def __init__(self, seed=27, policies=None, nominal=False, race=False, teams=None,
-                 *, autonomy=False, robots=None, operator=None, realism='ideal', loadouts=None, rfid_height_mm=None):
-        self.game = League(loadouts, rfid_height_mm)
+                 *, match_speed: bool = False, autonomy=False, robots=None, operator=None, realism='ideal',
+                 loadouts=None, rfid_height_mm=None, all_sentry=False, trees=None):
+        self.game = League(loadouts, rfid_height_mm, all_sentry=all_sentry)
+        self.trees = {t: SentryTree(style) for t, style in (trees or {}).items()}
         self.incidents = {}
         self.pregame = []
         self.void = False
         self.race = race
+        self.match_speed = match_speed
         self.spec = None
-        if nominal or race:
+        if (nominal or race) and not all_sentry:
             path = ROOT/'config/algorithm_framework/robots/wheel_legged_v1.yaml'
             self.spec = yaml.safe_load(path.read_text())
         self.rng = random.Random(seed)
         self.policies = {team: ScriptedOrOnnxRlPolicy(path) for team, path in (policies or {}).items()}
         self.teams = {team: TeamPolicy.load(path) for team, path in (teams or {}).items()}
         self.robots = {n: TeamPolicy.load(path) for n,path in (robots or {}).items()}
+        if any(actor.all_sentry != all_sentry for actor in (*self.teams.values(), *self.robots.values())):
+            raise ValueError('policy roster must match --all-sentry selection')
         self.operator = operator
         self.autonomy = autonomy
         self.conditions = Conditions(self.game, seed, realism) if realism != 'ideal' else None
@@ -160,7 +212,24 @@ class Arena:
         self.sources = dict.fromkeys(AGENTS, 'route')
         self.devices = {}
         self.observed = {}
+        self.views = {}
         self.paths = {n: [mirror(p, u.team) for p in ROUTES[u.slot]] for n, u in self.game.units.items()}
+        if all_sentry:
+            # The folded head overhangs to the left. Centre the CAD envelope,
+            # not the base origin, in the 800 mm opening in both directions.
+            lane = 4.46 + folding.PROFILE['lane_body_center_y_m']
+            for u in self.game.units.values():
+                if u.slot == 1:
+                    # Keep a body width clear of the support vehicle on the deck approach.
+                    self.paths[u.name] = [mirror(p, u.team) for p in
+                        ((-5.5, -1.48), (-.95, -1.48), (-.95, .12))]
+                if u.slot == 3:
+                    # No ramp on the 200 mm deck. Guard the approach from floor level.
+                    self.paths[u.name] = [mirror(p, u.team) for p in
+                        ((-4.55, -.55), (-2.5, -.55))]
+                if u.slot == 7:
+                    self.paths[u.name] = [mirror(p, u.team) for p in
+                        ((-3.72, lane), (-1.15, lane), (-.72, lane), (-.72, 1.8))]
         self.index = dict.fromkeys(self.paths, 0)
         self.returning = set()
         self.flight = []
@@ -168,6 +237,8 @@ class Arena:
         self.fire_state = {}
         self.fire_counts = {n: Counter() for n in self.game.units}
         self.gimbal = dict.fromkeys(self.game.units, (0., 0.))
+        self.spin = dict.fromkeys(self.paths, 0.)
+        self.scan_direction = dict.fromkeys(self.paths, 1)
         self.next_fire = dict.fromkeys(self.paths, 0)
         self.feed_due = {}
         self.velocity = dict.fromkeys(self.paths, (0., 0., 0.))
@@ -179,17 +250,41 @@ class Arena:
         self.leg_height = dict.fromkeys(self.paths, .38)
 
     def lower(self, u):
+        if u.all_sentry:
+            return folding.approach(u.pose)
         # Begin compression before the return turn. At race speed the previous
         # x-only trigger left less distance than the gate's stopping distance.
         x, y = mirror(u.pose[:2], u.team)
         return crouch(u) or (self.race and u.wheel_legged and y > 4 and -1.08 < x < -.4)
 
+    def observation(self, u):
+        """Return estimated pose and tactical contact. Only a fresh local fix permits fire."""
+        if not self.conditions:
+            view = sight(self.game, u) if u.active_robot else None
+            return u.pose, view[0] if view else None
+        if self.conditions.sample_tick != self.game.tick:
+            self.views.clear()
+            self.conditions.perceive(self.game, self.gimbal, visible)
+        return self.conditions.pose(u), self.conditions.contacts[u.name]
+
+    def view(self, u):
+        if not u.active_robot:
+            return None
+        if not self.conditions:
+            return sight(self.game, u)
+        pose, contact = self.observation(u)
+        if u.name not in self.views:
+            self.views[u.name] = (firing_view(u, pose, contact, contact.height)
+                                  if contact and contact.confidence == 1. else None)
+        return self.views[u.name]
+
     def decide(self):
         for team in TEAMS:
             names = [n for n in AGENTS if n.startswith(team+'_')]
-            if not (self.autonomy or team in self.teams or any(n in self.robots for n in names)):
+            if not (team in self.trees or self.autonomy or team in self.teams or any(n in self.robots for n in names)):
                 continue
             x, masks = inputs(self, team)
+            choices = self.trees[team].select(x, masks) if team in self.trees else None
             for i, name in enumerate(names):
                 if name.endswith('_7') and team in self.policies:
                     continue
@@ -202,13 +297,15 @@ class Arena:
                 if model:
                     action = model.select(x[i:i+1], masks[i:i+1])[0]
                     self.orders[name] = ACTIONS[action]
+                elif choices is not None:
+                    self.orders[name] = ACTIONS[choices[i]]
                 elif self.autonomy:
                     self.orders[name] = autonomous(x[i], masks[i])
 
     def strategy(self, u, view):
         g, name = self.game, u.name
         self.sources[name] = ('robot_ppo' if name in self.robots else 'ppo' if u.team in self.teams
-                              else 'rules' if self.autonomy else 'ppo' if name in self.orders else 'route')
+                              else 'bt' if u.team in self.trees else 'rules' if self.autonomy else 'ppo' if name in self.orders else 'route')
         if not u.active_robot:
             return 'hold', False
         if u.role == 3 and 'home' in u.active and u.ammo == 0:
@@ -216,9 +313,17 @@ class Arena:
         intent, trigger = self.orders.get(name, 'engage'), True
         if u.wheel_legged and u.team in self.policies and name not in self.robots:
             self.sources[name] = 'legacy'
-            obs = TacticalObservation(u.pose, self.velocity[name], .20 if crouch(u) else .38, u.hp, u.heat,
+            pose = self.conditions.pose(u) if self.conditions else u.pose
+            if self.conditions:
+                view = self.view(u)
+                fields = self.conditions.latest[name][1]
+                linked = self.conditions.status(name, g.tick)['link']
+                scores = tuple(round(v*600) for v in fields[:2]) if linked else (0, 0)
+            else:
+                scores = (g.control[u.team], g.control[other(u.team)])
+            obs = TacticalObservation(pose, self.velocity[name], .20 if crouch(u) else .38, u.hp, u.heat,
                                       u.ammo, view[0].pose if view else None, bool(view),
-                                      (g.control[u.team], g.control[other(u.team)]), 'rl_policy', 'F', g.tick/HZ)
+                                      scores, 'rl_policy', 'F', g.tick/HZ)
             logits = self.policies[u.team].logits(obs)
             intent, trigger = INTENTS[int(logits[:len(INTENTS)].argmax())], logits[6] > 0
         if self.operator and self.operator.robot == name:
@@ -241,8 +346,10 @@ class Arena:
         home = mirror(START[u.slot][:2], u.team)
         goal = (path[i-1] if i else home) if back else path[i]
         if intent == 'flank' and i == len(path)-1 and not u.wheel_legged:
-            goal = mirror((-.36, -.12) if u.slot == 1 else (-2.85, 2.1), u.team)
-        if not back and u.wheel_legged and i == 1:
+            goal = mirror({1: (-.36, -.12), 3: (-2.85, 2.1), 7: (-1.08, 2.18)}[u.slot], u.team)
+            if u.all_sentry and u.slot == 3:
+                goal = mirror((-1.8, -.55), u.team)
+        if not back and u.wheel_legged and i == 1 and len(path) == len(ROUTES[u.slot]):
             if intent == 'tunnel_cross':
                 goal = path[0]
             elif intent == 'flank':
@@ -257,26 +364,64 @@ class Arena:
         if inside(goal, SUPPLY[other(u.team)]):
             return (0., 0., 0.)
         error = math.remainder(math.atan2(goal[1]-y, goal[0]-x)-yaw, math.tau)
-        speed = min(.09 if crouch(u) else .2 if u.wheel_legged else .28, 1.5*dist)
+        if self.match_speed:
+            cap = .35 if self.lower(u) else 1.2 if u.wheel_legged else 1.5
+            if u.all_sentry:
+                # Brake before the folding zone. Match-speed drive now uses 35 W/(m/s)^2.
+                cap = .35 if self.lower(u) else min(1.2, math.sqrt(2*dist))
+            speed = min(cap, 2.5*dist)
+        else:
+            speed = min(.09 if crouch(u) else .2 if u.wheel_legged else .28, 1.5*dist)
         if u.wheel_legged:
             # Reverse out of the tunnel without turning the chassis inside it.
             if back and abs(error) > math.pi/2:
                 error = math.remainder(error+math.pi, math.tau)
                 speed = -speed
-            limit = .5
+            limit = 1.8 if self.match_speed else .5
             if self.spec:
                 spec = self.spec
                 limit = spec['max_omega']
                 cap = spec['max_vx'] * (spec['crouch_speed_scale'] if self.lower(u) else 1.)
+                if self.match_speed:
+                    limit = min(limit, 1.8)
                 if self.race:
                     # Leave braking distance for the gate and one truth/command cycle.
                     cap = min(cap, math.sqrt(1.6*spec['max_ax']*max(0., dist-.06)))
-                desired = math.copysign(min(cap, 2*dist), speed)
+                desired = math.copysign(min(cap, abs(speed) if self.match_speed else 2*dist), speed)
                 dv = spec['max_ax']/HZ
                 old = self.velocity[name][0]
                 speed = max(old-dv, min(old+dv, desired))
             return (speed if abs(error) < .18 else 0., 0., max(-limit, min(limit, 2*error)))
+        if u.all_sentry and u.slot == 7 and self.lower(u):
+            _, cy, heading = mirror(u.pose, u.team)
+            correction = max(-.2, min(.2, 4*(4.46+folding.PROFILE['lane_body_center_y_m']-cy)))
+            forward = speed*math.cos(error+heading)
+            if abs(correction) > .055 or abs(heading) > .04:
+                forward = 0.
+            return (forward*math.cos(heading)+correction*math.sin(heading),
+                    correction*math.cos(heading)-forward*math.sin(heading),
+                    max(-.4, min(.4, -3*heading)))
         return (speed*math.cos(error), speed*math.sin(error), 0.)
+
+    def update_posture(self, u, sample):
+        target = folding.PROFILE['fold_rad'] if self.lower(u) else folding.STAND
+        delta = folding.RATE/HZ
+        u.fold_request += max(-delta, min(delta, target-u.fold_request))
+        if sample is None:
+            u.fold_rad = u.fold_request
+            valid = True
+        else:
+            measured = sample.get('pitch1_drive_joint', math.nan)
+            valid = math.isfinite(measured) and -.01 <= measured <= folding.STAND+.01
+            if valid:
+                u.fold_rad = measured
+            expected = {'pitch1_rocker_joint': measured, 'pitch1_coupler_joint': -measured,
+                        'uwb_level_joint': -measured}
+            if self.lower(u):
+                expected.update(yaw1_joint=0., yaw2_joint=0.,
+                                pitch2_joint=folding.PROFILE['aim_rad']-measured)
+            valid = valid and all(abs(sample.get(k, math.inf)-v) <= .01 for k,v in expected.items())
+        u.posture_ready = valid and abs(u.fold_rad-target) <= folding.PROFILE['joint_tolerance_rad']
 
     def update_gimbal(self, u, joints):
         name = u.name
@@ -286,6 +431,11 @@ class Arena:
                                       for q,goal,rate in zip(self.gimbal[name], self.aim[name], (4., 2.)))
             return
         sample = joints.get(name, {})
+        if u.all_sentry:
+            yaw = sample.get('yaw1_joint', math.nan)
+            pitch = sample.get('pitch2_joint', math.nan)+u.fold_rad
+            self.gimbal[name] = (yaw, pitch) if abs(yaw) <= math.pi+.01 and abs(pitch) <= .19 else None
+            return
         yaw = sample.get('gimbal_yaw_joint', math.nan)
         pitch = -sample.get('gimbal_pitch_joint', math.nan)  # SDF +Y points down for positive angles.
         self.gimbal[name] = None
@@ -299,12 +449,18 @@ class Arena:
 
     def shoot(self, u, view):
         g, name = self.game, u.name
+        if u.all_sentry and (not u.posture_ready or self.lower(u)):
+            return 'posture'
         if not u.enabled(g.tick):
             return 'disabled'
         if self.gimbal[name] is None:
             return 'feedback'
+        if self.conditions:
+            view = self.view(u)
         if not view:
             return 'no_target'
+        if u.all_sentry and self.spin[name] < .98:
+            return 'spinup'
         if g.tick < self.next_fire[name]:
             return 'cooldown'
         if u.heat + 10 > u.capacity:
@@ -329,9 +485,14 @@ class Arena:
             cp = math.cos(pitch)
         if not g.launch(u, speed):
             return 'disabled'
+        if u.all_sentry:
+            self.spin[name] = max(0., self.spin[name]-.12)
         self.next_fire[name] = g.tick + 8
         angle += self.rng.gauss(0., .006)
         velocity = tuple(speed*d for d in (cp*math.cos(angle), cp*math.sin(angle), math.sin(pitch)))
+        if u.all_sentry:
+            vx, vy = self.actual_vel[name]
+            velocity = (velocity[0]+vx, velocity[1]+vy, velocity[2])
         self.flight.append((u, muzzle, velocity))
         return 'fired'
 
@@ -340,19 +501,37 @@ class Arena:
         pending = []
         self.traces = []
         for u, start, velocity in self.flight:
-            vx, vy, vz = velocity
-            end = (start[0]+vx/HZ, start[1]+vy/HZ, start[2]+(vz-.5*GRAVITY/HZ)/HZ)
-            body = first_body(self.game.units.values(), u, start, end)
-            if not clear(start, body[3] if body else end):
-                continue
-            self.traces.append((u.name, start, body[3] if body else end))
-            if body is None:
+            initial = start
+            steps = folding.SUBSTEPS if u.all_sentry else 1
+            for _ in range(steps):
+                vx, vy, vz = velocity
+                if u.all_sentry:
+                    end, after = folding.advance(start, velocity, 1/(HZ*steps))
+                else:
+                    end = (start[0]+vx/HZ, start[1]+vy/HZ, start[2]+(vz-.5*GRAVITY/HZ)/HZ)
+                    after = (vx, vy, vz-GRAVITY/HZ)
+                body = first_body(self.game.units.values(), u, start, end)
+                if not clear(start, body[3] if body else end):
+                    body = None
+                    break
+                if body:
+                    self.traces.append((u.name, initial, body[3]))
+                    break
+                start, velocity = end, after
+            else:
+                self.traces.append((u.name, initial, end))
                 if abs(end[0]) <= 6.2 and abs(end[1]-1) <= 4.2 and end[2] > .08:
-                    pending.append((u, end, (vx, vy, vz-GRAVITY/HZ)))
+                    pending.append((u, end, after))
+                continue
+            if body is None:
                 continue
             _, v, plate, point = body
             if plate is None or v.team == u.team or not v.hp:
                 continue
+            if u.all_sentry:
+                sx, sy = self.actual_vel[v.name]
+                vx += body[0]*(after[0]-vx)-sx
+                vy += body[0]*(after[1]-vy)-sy
             center, (nx,ny) = tuple(plates(v.pose))[plate]
             right = (point[0]-center[0])*ny - (point[1]-center[1])*nx
             up = point[2]-armor_z(v)
@@ -385,9 +564,13 @@ class Arena:
                 return
         if measured is not None:
             for name, u in g.units.items():
+                if u.all_sentry:
+                    self.actual_vel[name] = tuple((b-a)*HZ for a,b in zip(u.pose[:2], measured[name][:2]))
                 u.pose = measured[name]
         for u in g.units.values():
             if u.active_robot:
+                if u.all_sentry:
+                    self.update_posture(u, None if measured is None else (feedback or {}).get(u.name, {}))
                 self.update_gimbal(u, None if measured is None else (feedback or {}))
                 if self.gimbal[u.name] is not None:
                     u.heading = u.pose[2] + self.gimbal[u.name][0]
@@ -397,7 +580,7 @@ class Arena:
         if g.tick % PERIOD == 0:
             self.decide()
         for name, u in g.units.items():
-            view = sight(g, u) if u.active_robot else None
+            view = self.view(u)
             intent, trigger = self.strategy(u, view)
             direct = None
             if self.operator:
@@ -409,16 +592,35 @@ class Arena:
                 self.devices[name] = self.conditions.status(name, g.tick)
                 scale = self.conditions.traction[name] if self.devices[name]['drive'] else 0.
                 command = tuple(v*scale for v in command)
+            if u.all_sentry and (not u.posture_ready or
+                                 (self.lower(u) and folding.height(u) >= folding.HEADROOM)):
+                command = (0., 0., 0.)
             self.velocity[name] = command
             if self.race and u.wheel_legged and measured is None:
                 lower = self.lower(u)
                 dz = self.spec['height_rate_m_s']/HZ
                 previous = self.leg_height[name]
                 self.leg_height[name] = max(.20, previous-dz) if lower else min(.38, previous+dz)
-                if lower and self.leg_height[name] > .21:
+                height = self.leg_height[name]
+                if lower and (height >= .21 if self.match_speed else height > .21):
                     self.velocity[name] = (0., 0., 0.)
             if u.active_robot:
                 self.aim[name] = view[1:3] if view else (0., 0.)
+                if u.all_sentry and view is None and self.gimbal[name] is not None:
+                    # With no local observation, sweep the virtual camera at a finite rate.
+                    # Never centre the search on an unseen opponent's simulator pose.
+                    yaw = self.gimbal[name][0]
+                    if abs(yaw) >= 2.65:
+                        self.scan_direction[name] = -1 if yaw > 0 else 1
+                    self.aim[name] = (yaw+self.scan_direction[name]*.7/HZ, 0.)
+                if u.all_sentry and (self.lower(u) or not u.posture_ready):
+                    self.aim[name] = (0., folding.PROFILE['aim_rad'])
+            if u.all_sentry:
+                powered = (u.enabled(g.tick) and u.posture_ready and not self.lower(u)
+                           and intent not in ('stop','handoff') and self.gimbal[name] is not None
+                           and (not self.conditions or self.devices[name]['feed']))
+                # Normalized first-order flywheel stand-in, not measured motor data.
+                self.spin[name] += (float(powered)-self.spin[name])*(1-math.exp(-1/(HZ*.16)))
             if self.conditions and not self.devices[name]['feed']:
                 state = 'fault'
             elif intent in ('stop', 'handoff'):
@@ -430,7 +632,7 @@ class Arena:
             self.fire_state[name] = state
             self.fire_counts[name][state] += 1
         cfg = self.conditions.cfg if self.conditions and measured is None else {}
-        inertia = 'accel_max' in cfg
+        inertia = 'accel_max' in cfg or (measured is None and any(u.all_sentry for u in g.units.values()))
         if measured is None:
             for name, u in g.units.items():
                 if self.race and u.wheel_legged:
@@ -442,7 +644,7 @@ class Arena:
                     ox, oy = self.actual_vel[name]
                     grip = 1 - cfg.get('slip_ratio', 0.)
                     dx, dy = wx*grip-ox, wy*grip-oy
-                    limit = cfg['accel_max']
+                    limit = cfg.get('accel_max', 1.5 if self.match_speed else .30)
                     if ox*dx + oy*dy < 0:
                         limit = cfg.get('brake_max', limit)
                     scale = min(1., limit/HZ/max(math.hypot(dx, dy), 1e-12))
@@ -453,8 +655,15 @@ class Arena:
                         wx = wy = nx = ny = omega = 0.
                 end = (x+wx/HZ, y+wy/HZ)
                 height = self.leg_height[name] if self.race else .20 if crouch(u) else .38
+                if u.all_sentry:
+                    height = folding.height(u)
+                    gap = folding.clearance((*end, yaw), height)
+                    if (gap is not None and gap <= 0) or folding.deck_collision(end):
+                        nx = ny = 0.
+                        self.actual_vel[name] = (0., 0.)
+                        continue
                 if passable(end, height) and not inside(end, SUPPLY[other(u.team)], .22) and all(
-                        v is u or math.dist(end, v.pose[:2]) >= .52 for v in g.units.values()):
+                        v is u or math.dist(end, v.pose[:2]) >= (.594 if u.all_sentry else .52) for v in g.units.values()):
                     u.pose = (*end, math.remainder(yaw+omega/HZ, math.tau))
                 elif inertia:
                     nx = ny = 0.
@@ -470,9 +679,9 @@ class Arena:
         if (g.tick+1) % 2 == 0:
             for name,u in g.units.items():
                 vx, vy, wz = self.velocity[name]
-                if inertia:
+                if inertia or u.all_sentry:
                     vx, vy = self.actual_vel[name]
-                drive = (58 if u.wheel_legged else 700)*(vx*vx+vy*vy)
+                drive = (58 if u.wheel_legged else (35 if self.match_speed else 700))*(vx*vx+vy*vy)
                 watts[name] = 8 + drive + 8*wz*wz
                 if inertia:
                     # The planar backend approximates grade/drag as a fraction of drive power.
@@ -487,6 +696,10 @@ class Arena:
         return dict(time=g.tick/HZ, control=g.control, gold=g.gold, winner=g.winner, reason='void' if self.void else g.reason,
                     owner=g.owner, progress=g.progress, traces=self.traces, robots={
                         n: dict(role='sentry' if u.role == 7 else 'infantry', model=u.model,
+                                fold_rad=u.fold_rad if u.all_sentry else None,
+                                height_m=folding.height(u) if u.all_sentry else None,
+                                flywheel_fraction=self.spin[n] if u.all_sentry else None,
+                                base_z=u.base_z, posture_ready=u.posture_ready, roof_clearance_m=u.roof_clearance_m,
                                 pose=u.pose, hp=u.hp, max_hp=u.max_hp, ammo=u.ammo, heat=round(u.heat, 2),
                                 damage=u.damage, shots=u.shots, hits=u.hits, deaths=u.deaths, weak=u.weak,
                                 control_source=self.sources[n], command=self.velocity[n],
@@ -572,6 +785,9 @@ def replay(directory, backend):
                     frame['robots'][row['robot']].update(speed=float(row['speed']), height=float(row['height']))
     raw = json.dumps(data, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
     with (directory/'replay.html').open('x') as output:
+        if all(u.get('fold_rad') is not None for u in data['frames'][0]['robots'].values()):
+            template = template.replace('双哨兵', '全过洞哨兵').replace(
+                '1 号全向哨兵与 3 号步兵使用华南虎底盘，7 号使用轮腿底盘。', '自定义赛制，双方均为三台华南虎过洞哨兵。')
         output.write(template.replace('__MATCH__', raw))
 
 
@@ -584,8 +800,10 @@ def main():
     parser.add_argument('--referee-script', type=Path, help='scenario with rulings, pauses or module states')
     parser.add_argument('--duration', type=int, default=300, help='shorter runs are unfinished probes')
     parser.add_argument('--gazebo', action='store_true')
+    parser.add_argument('--match-speed', action='store_true', help='use competition speeds for route following')
     parser.add_argument('--nominal', action='store_true', help='headless sentry speed envelope from wheel_legged_v1.yaml')
     add_environment_args(parser)
+    parser.add_argument('--all-sentry', action='store_true')
     parser.add_argument('--autonomy', action='store_true', help='role decisions on seats without weights')
     parser.add_argument('--robot-policy', action='append', default=[], metavar='ROBOT=JSON',
                         help='override one robot with a 3v3 actor, repeat for additional robots')
@@ -596,6 +814,7 @@ def main():
         parser.add_argument('--'+team+'-chassis', choices=('hp','power'), default='hp')
         parser.add_argument('--'+team+'-launcher', choices=('cooling','burst'), default='cooling')
         side = parser.add_mutually_exclusive_group()
+        side.add_argument('--'+team+'-bt', choices=STYLES)
         side.add_argument('--'+team+'-policy-path', type=Path)
         side.add_argument('--'+team+'-team-policy', type=Path)
     args = parser.parse_args()
@@ -603,6 +822,10 @@ def main():
         parser.error('duration must be 1..300 seconds')
     resolve_environment(parser, args)
     policies = {t: getattr(args, t+'_policy_path') for t in TEAMS if getattr(args, t+'_policy_path')}
+    if args.all_sentry and (args.nominal or policies):
+        parser.error('wheel-legged profiles are incompatible with --all-sentry')
+    if args.all_sentry and not args.practice and (args.keyboard or args.control_script):
+        parser.error('all sentries are autonomous, use --practice for takeover')
     if args.nominal and (args.gazebo or args.race):
         parser.error('--nominal is limited to headless simulations')
     teams = {t: getattr(args, t+'_team_policy') for t in TEAMS if getattr(args, t+'_team_policy')}
@@ -626,6 +849,11 @@ def main():
     except (ValueError, TypeError) as exc:
         parser.error(str(exc))
     loadouts = {t:(getattr(args,t+'_chassis'),getattr(args,t+'_launcher')) for t in TEAMS}
+    trees = {t: getattr(args, t+'_bt') for t in TEAMS if getattr(args, t+'_bt')}
+    if trees and not args.all_sentry:
+        parser.error('sentry trees require --all-sentry')
+    if args.all_sentry and any(v != ('hp', 'cooling') for v in loadouts.values()):
+        parser.error('remove infantry loadouts for --all-sentry')
     base = args.output.resolve()
     if args.format != 'single':
         base.mkdir(parents=True, exist_ok=False)
@@ -639,8 +867,9 @@ def main():
         autonomy = args.autonomy or operator is not None or bool(robots)
         seed = args.seed+number-1
         arena = Arena(seed, policies, args.nominal, args.race, teams, robots=robots,
+                      all_sentry=args.all_sentry, trees=trees,
                       operator=operator, autonomy=autonomy, realism=args.realism, loadouts=loadouts,
-                      rfid_height_mm=args.rfid_height_mm)
+                      rfid_height_mm=args.rfid_height_mm, match_speed=args.match_speed)
         prepare(arena, schedule.get(number, {}), remaining)
         if args.practice:
             arena.pregame = []
@@ -652,12 +881,14 @@ def main():
                 result = run(arena, out, args.duration*HZ)
             else:
                 result = record(arena, out, args.duration*HZ)
-        result.update(roster='dual_sentry', seed=seed, backend='fortress' if args.gazebo else 'kinematic',
+        result.update(roster='all_sentry' if args.all_sentry else 'dual_sentry', trees=trees, seed=seed, backend='fortress' if args.gazebo else 'kinematic',
                       requested_realism=args.realism, nominal=args.nominal, race=args.race, practice=args.practice, autonomy=autonomy,
                       timeout_remaining=remaining.copy(), serial_frames=export_wire(out,arena),
                       robot_sha256={n: hashlib.sha256(p.read_bytes()).hexdigest() for n,p in robots.items()},
                       policy_sha256={t: hashlib.sha256(p.read_bytes()).hexdigest() for t,p in policies.items()},
                       team_sha256={t: hashlib.sha256(p.read_bytes()).hexdigest() for t,p in teams.items()})
+        if args.match_speed:
+            result['match_speed'] = True
         (out/'match_report.json').write_text(json.dumps(result, indent=2, allow_nan=False)+'\n')
         replay(out, result['backend'])
         print(result['time'], result['winner'] or 'unfinished', result['reason'], result['totals'], flush=True)

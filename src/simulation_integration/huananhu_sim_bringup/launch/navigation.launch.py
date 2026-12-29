@@ -5,6 +5,8 @@ launch owns map->camera_init and the gated global-to-body command adapter.
 """
 from pathlib import Path
 import os
+import math
+import importlib.util
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -66,6 +68,15 @@ def _setup(context):
             bt[key] = str(vehicle_share / 'behavior_tree' / Path(vehicle_bt[key]).name)
     params['map_server']['ros__parameters']['yaml_filename'] = str(map_path)
     planner = params['planner_server']['ros__parameters']['MincoPlanner']
+    moving_weight = float(LaunchConfiguration('moving_weight', default='0.0').perform(context))
+    if not math.isfinite(moving_weight) or moving_weight < 0:
+        raise ValueError('moving_weight must be finite and nonnegative')
+    if moving_weight:
+        if os.environ.get('ROS_LOCALHOST_ONLY') != '1' or vehicle_stack:
+            raise ValueError('moving tracks require standalone local simulation')
+        if importlib.util.find_spec('rmul.moving_tracks') is None:
+            raise RuntimeError('Add the DS-Nav root to PYTHONPATH for rmul.moving_tracks')
+        planner['minco_optimizer']['moving_weight'] = moving_weight
     planner['planner_mode'] = 'PRIORMAP' if mode == 'prior' else 'EXPLORATION'
     planner['rog_map']['projection']['prior_map'].update(
         enable=mode == 'prior', yaml_path=str(map_path) if mode == 'prior' else '')
@@ -132,6 +143,11 @@ def _setup(context):
         **common, 'additional_env': {**common['additional_env'], 'OMP_WAIT_POLICY': 'PASSIVE'},
     }
     actions = [RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=cleanup)]))]
+    if moving_weight:
+        frame = planner['frames']['map_frame' if mode == 'prior' else 'rog_frame']
+        actions.append(ExecuteProcess(cmd=[sys.executable, '-B', '-m', 'rmul.moving_tracks',
+            '--ros-args', '-p', 'use_sim_time:=true', '-p', 'planning_frame:='+frame],
+            output='screen'))
     autostart = LaunchConfiguration('nav_autostart').perform(context).lower()
     if autostart not in ('true', 'false'):
         raise ValueError('nav_autostart must be true or false')
@@ -180,6 +196,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('map_mode', default_value='prior',
                               description='prior: existing map; mapping: online ROGMap without static prior'),
+        DeclareLaunchArgument('moving_weight', default_value='0.0'),
         DeclareLaunchArgument('nav_params_file', default_value=str(share / 'config/navigation_sim.yaml')),
         DeclareLaunchArgument('map_yaml', default_value=str(share / 'maps/rmul_2027.yaml')),
         DeclareLaunchArgument('nav_autostart', default_value='true'),

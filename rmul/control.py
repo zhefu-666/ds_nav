@@ -22,21 +22,27 @@ MOTION = {'up', 'down', 'left', 'right', 'ccw', 'cw'}
 
 def autonomous(row, mask):
     """Fallback for robots without a policy. Decisions use the same observation as PPO."""
-    obs = dict(zip(FEATURES, row))
     if sum(mask) == 1:
         return ACTIONS[mask.argmax()]
-    omni, infantry = obs['omni_sentry'], obs['infantry']
-    if mask[3] and (obs['hp'] < .25 or infantry and obs['ammo'] <= .1):
+    obs = dict(zip(FEATURES, row))
+    infantry = obs['infantry']
+    mid_supply = .45 <= obs['remaining'] <= .65
+    behind = obs['control'] < obs['enemy_control']
+    health_threshold = .45 if mid_supply or behind else .40
+    if mask[3] and (obs['hp'] < health_threshold or
+                    infantry and obs['ammo'] <= (.25 if mid_supply else .15)):
         return 'retreat_heal'
     # Infantry occupies its near high ground. Both sentries contest the centre.
     zone = 'near' if infantry else 'mid'
-    if mask[2] and obs[zone+'_here'] and obs[zone+'_owner'] > 0 and not obs[zone+'_enemy']:
-        return 'hold'
-    if mask[1] and ((omni and obs['mid_enemy']) or
-                    (infantry and obs['near_enemy']) or
-                    (obs['wheel_sentry'] and obs['mid_owner'] < 0)):
+    if mask[1] and obs['heat'] >= .85:
         return 'flank'
-    return 'engage'
+    attack = obs['remaining'] <= .40 or behind
+    if (mask[2] and not attack and obs[zone+'_here'] and
+            obs[zone+'_owner'] > 0 and not obs[zone+'_enemy']):
+        return 'hold'
+    if mask[1] and (obs[zone+'_enemy'] or obs['mid_owner'] <= 0):
+        return 'flank'
+    return next(action for action, allowed in zip(ACTIONS, mask) if allowed)
 
 
 class Operator:

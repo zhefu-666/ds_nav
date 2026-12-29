@@ -159,7 +159,7 @@ def test_model_geometry_and_bridge_topics(profile):
     urdf = ET.parse(MODEL / 'urdf/wheel_legged_v1.urdf').getroot()
     spec = profile.robot_spec
     for model in (sdf, urdf):
-        assert model.get('name') == spec['name'] and not model.findall('.//mesh')
+        assert model.get('name') == spec['name'] and model.findall('.//mesh')
         assert model.find("link[@name='chassis']") is not None
         assert model.find("link[@name='lidar_mount']") is not None
         assert {'imu', 'gpu_lidar'} <= {el.get('type') for el in model.iter('sensor')}

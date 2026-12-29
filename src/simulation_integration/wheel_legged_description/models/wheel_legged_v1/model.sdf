@@ -4,16 +4,132 @@
   <model name="wheel_legged_v1">
     <link name="chassis">
       <pose>0 0 .315 0 0 0</pose>
-      <inertial><mass>6</mass><inertia><ixx>.04</ixx><iyy>.055</iyy><izz>.09</izz></inertia></inertial>
+      <inertial>
+        <pose>0.004266714 0.000057756 -0.062422398 0 0 0</pose><mass>6</mass>
+        <inertia><ixx>0.045885833</ixx><ixy>0.000072243</ixy><ixz>0.002411918</ixz><iyy>0.019694889</iyy><iyz>-0.000007968</iyz><izz>0.038267113</izz></inertia>
+      </inertial>
       <collision name="body"><geometry><box><size>.32 .26 .07</size></box></geometry></collision>
       <visual name="body_visual">
-        <geometry><box><size>.32 .26 .07</size></box></geometry>
-        <material><diffuse>.09 .27 .52 1</diffuse></material>
+        <pose>0 0 -0.016 0 0 -1.570796327</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_底盘线路保护壳_默认_9b90aaf211392cad.stl</uri><scale>0.65 0.65 0.65</scale></mesh></geometry>
+        <material><ambient>.16 .18 .21 1</ambient><diffuse>.16 .18 .21 1</diffuse></material>
       </visual>
-      <visual name="armor_front"><pose>.157 0 0 0 0 0</pose><geometry><box><size>.006 .14 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
-      <visual name="armor_back"><pose>-.157 0 0 0 0 0</pose><geometry><box><size>.006 .14 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
-      <visual name="armor_left"><pose>0 .127 0 0 0 0</pose><geometry><box><size>.14 .006 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
-      <visual name="armor_right"><pose>0 -.127 0 0 0 0</pose><geometry><box><size>.14 .006 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
+      <visual name="frame_front">
+        <pose>0.085 0 0 1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_前_286a049757b9d479.stl</uri><scale>0.7 1.0 0.5</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="frame_left">
+        <pose>0 0.115 0 1.570796327 0 -1.570796327</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_左_ad71deee0552d840.stl</uri><scale>0.7 1.0 0.55</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="frame_back">
+        <pose>-0.085 0 0 1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_后_a7c7ec5b09e2016d.stl</uri><scale>0.7 1.0 0.5</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="frame_right">
+        <pose>0 -0.115 0 1.570796327 0 -1.570796327</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_右_4af93a6536362b4e.stl</uri><scale>0.7 1.0 0.55</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="armor_front">
+        <pose>0.107520274 -0.024752418 -0.028840429 1.570796327 -0.261799388 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲模块_AM02_2020_默认_8d6d2186c36699d0.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.08 .52 .95 1</ambient><diffuse>.08 .52 .95 1</diffuse></material>
+      </visual>
+      <visual name="armor_front_bracket_a">
+        <pose>0.0871575 0.026125 -0.009925 1.26650723 0 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/镜向RoboMaster_装甲支撑架A型_2020_默认_386669c5d97f082b.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="armor_front_bracket_b">
+        <pose>0.0871575 -0.026125 -0.009925 1.308996939 0 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲支撑架A型_2020_默认_619d392a91ad9d08.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="armor_back">
+        <pose>-0.107520274 0.024752418 -0.028840429 1.570796327 -0.261799388 3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲模块_AM02_2020_默认_8d6d2186c36699d0.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.08 .52 .95 1</ambient><diffuse>.08 .52 .95 1</diffuse></material>
+      </visual>
+      <visual name="armor_back_bracket_a">
+        <pose>-0.0871575 -0.026125 -0.009925 1.26650723 0 -1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/镜向RoboMaster_装甲支撑架A型_2020_默认_386669c5d97f082b.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="armor_back_bracket_b">
+        <pose>-0.0871575 0.026125 -0.009925 1.308996939 0 -1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲支撑架A型_2020_默认_619d392a91ad9d08.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="armor_left">
+        <pose>0.024752418 0.109520274 -0.028840429 1.570796327 -0.261799388 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲模块_AM02_2020_默认_8d6d2186c36699d0.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.08 .52 .95 1</ambient><diffuse>.08 .52 .95 1</diffuse></material>
+      </visual>
+      <visual name="armor_left_bracket_a">
+        <pose>-0.026125 0.0891575 -0.009925 1.26650723 0 3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/镜向RoboMaster_装甲支撑架A型_2020_默认_386669c5d97f082b.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="armor_left_bracket_b">
+        <pose>0.026125 0.0891575 -0.009925 1.308996939 0 -3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲支撑架A型_2020_默认_619d392a91ad9d08.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="armor_right">
+        <pose>-0.024752418 -0.109520274 -0.028840429 1.570796327 -0.261799388 -1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲模块_AM02_2020_默认_8d6d2186c36699d0.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.08 .52 .95 1</ambient><diffuse>.08 .52 .95 1</diffuse></material>
+      </visual>
+      <visual name="armor_right_bracket_a">
+        <pose>0.026125 -0.0891575 -0.009925 1.26650723 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/镜向RoboMaster_装甲支撑架A型_2020_默认_386669c5d97f082b.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="armor_right_bracket_b">
+        <pose>-0.026125 -0.0891575 -0.009925 1.308996939 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/RoboMaster_装甲支撑架A型_2020_默认_619d392a91ad9d08.stl</uri>
+          <scale>0.55 0.55 0.55</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
       <sensor name="body_contact" type="contact">
         <always_on>true</always_on><update_rate>50</update_rate>
         <contact><collision>body</collision><topic>/assessment/body_contacts</topic></contact>
@@ -23,18 +139,59 @@
         <topic>/wheel_legged/imu</topic><ignition_frame_id>imu_link</ignition_frame_id>
       </sensor>
       <visual name="left_sleeve">
-        <pose>0 0.125 -.08 0 0 0</pose>
-        <geometry><box><size>.052 .04 .1</size></box></geometry>
+        <pose>0 0.125 -0.066 0 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_左_ad71deee0552d840.stl</uri><scale>1.0 0.85 0.264</scale></mesh></geometry>
+        <material><ambient>.16 .18 .21 1</ambient><diffuse>.16 .18 .21 1</diffuse></material>
       </visual>
       <visual name="right_sleeve">
-        <pose>0 -0.125 -.08 0 0 0</pose>
-        <geometry><box><size>.052 .04 .1</size></box></geometry>
+        <pose>0 -0.125 -0.066 0 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_右_4af93a6536362b4e.stl</uri><scale>1.0 0.85 0.264</scale></mesh></geometry>
+        <material><ambient>.16 .18 .21 1</ambient><diffuse>.16 .18 .21 1</diffuse></material>
       </visual>
     </link>
     <link name="gimbal_yaw">
       <pose>.09 0 .272 0 0 0</pose>
       <inertial><mass>.04</mass><inertia><ixx>.00001</ixx><iyy>.00001</iyy><izz>.000015</izz></inertia></inertial>
-      <visual name="ring"><geometry><cylinder><radius>.025</radius><length>.016</length></cylinder></geometry></visual>
+      <visual name="yaw_base">
+        <pose>0 0 0.00604 1.570796327 0 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Yaw1碳纤大底板_默认_330ce15ebdcd499d.stl</uri>
+          <scale>0.24 0.24 0.24</scale>
+        </mesh></geometry>
+        <material><ambient>.10 .12 .15 1</ambient><diffuse>.10 .12 .15 1</diffuse></material>
+      </visual>
+      <visual name="yaw_support_left">
+        <pose>0.001416749 0.0282 -0.0138 1.570796327 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Yaw1玻纤大侧板右侧_默认_6d0b5a73ea7eb692.stl</uri>
+          <scale>0.18 0.64 0.24</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="yaw_support_right">
+        <pose>0.001416749 -0.027 -0.01289 1.570796327 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Yaw1玻纤大侧板_默认_8fab2c5dd022f259.stl</uri>
+          <scale>0.18 0.51 0.24</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="gm6020_stator">
+        <pose>0 -0.064135314 -0.031986752 -1.570796327 0.663225116 3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/GM6020电机定子_默认_ddad5a47c3bd69c5.stl</uri>
+          <scale>0.32 0.32 0.32</scale>
+        </mesh></geometry>
+        <material><ambient>.10 .12 .15 1</ambient><diffuse>.10 .12 .15 1</diffuse></material>
+      </visual>
+      <visual name="gm6020_rotor">
+        <pose>0 -0.064135314 -0.031986752 -1.570796327 -0.560257331 3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_6020_直流无刷电机转子_默认_d66a04eab6ec4f4f.stl</uri>
+          <scale>0.32 0.32 0.32</scale>
+        </mesh></geometry>
+        <material><ambient>.85 .16 .07 1</ambient><diffuse>.85 .16 .07 1</diffuse></material>
+      </visual>
     </link>
     <joint name="gimbal_yaw_joint" type="revolute">
       <parent>chassis</parent><child>gimbal_yaw</child>
@@ -43,7 +200,142 @@
     <link name="gimbal_pitch">
       <pose>.09 0 .24 0 0 0</pose>
       <inertial><mass>.04</mass><inertia><ixx>.000012</ixx><iyy>.00002</iyy><izz>.00002</izz></inertia></inertial>
-      <visual name="barrel_17_42mm"><pose>.03 0 0 0 1.570796327 0</pose><geometry><cylinder><radius>.023</radius><length>.06</length></cylinder></geometry></visual>
+      <!-- rmul/gazebo_backend.py rewrites this radius when assembling the arena. -->
+      <visual name="barrel_17_42mm">
+        <pose>.03 0 0 0 1.570796327 0</pose>
+        <geometry><cylinder><radius>.023</radius><length>.06</length></cylinder></geometry>
+        <visibility_flags>0</visibility_flags>
+        <transparency>1</transparency>
+        <cast_shadows>false</cast_shadows>
+      </visual>
+      <visual name="launch_plate">
+        <pose>0.021855 0.00124 0.006572 1.570796327 0 -1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2发射板碳板_默认_9b68610e53c899d4.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.10 .12 .15 1</ambient><diffuse>.10 .12 .15 1</diffuse></material>
+      </visual>
+      <visual name="pivot_left">
+        <pose>0 0.027 0 1.570796327 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2轴系转接铝件_默认_28f364e92822389c.stl</uri>
+          <scale>0.31 0.31 1.86</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="pivot_right">
+        <pose>0 -0.0183 0 1.570796327 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2电机转接铝件_默认_ab88a4caff50b840.stl</uri>
+          <scale>0.31 0.31 1.09</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="cable_plate">
+        <pose>0 0.003565 -0.007502 1.570796327 0 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2线材承接板玻纤_默认_2cd084f36157c124.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.10 .12 .15 1</ambient><diffuse>.10 .12 .15 1</diffuse></material>
+      </visual>
+      <visual name="feed_chute">
+        <pose>0 0.013485 0 0 0 -1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2转弯链路光固件_默认_6fbb1702f3fe7247.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.80 .84 .88 1</ambient><diffuse>.80 .84 .88 1</diffuse></material>
+      </visual>
+      <visual name="friction_left">
+        <pose>0.021855 0.01271 -0.0021855 0 0 2.998933827</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_23RM步兵_02_01_0005_0001_摩擦轮胶圈_d60b14___默认_dba3cd763d03ddce.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.035 .04 .05 1</ambient><diffuse>.035 .04 .05 1</diffuse></material>
+      </visual>
+      <visual name="hub_left">
+        <pose>0.021855 0.01271 -0.003348 1.570796327 0 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_23RM步兵_02_01_0005_0002_摩擦轮轮毂__默认_67e27ef0a81437ba.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.85 .16 .07 1</ambient><diffuse>.85 .16 .07 1</diffuse></material>
+      </visual>
+      <visual name="friction_right">
+        <pose>0.021855 -0.01023 -0.0021855 0 0 2.998933827</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_23RM步兵_02_01_0005_0001_摩擦轮胶圈_d60b14___默认_dba3cd763d03ddce.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.035 .04 .05 1</ambient><diffuse>.035 .04 .05 1</diffuse></material>
+      </visual>
+      <visual name="hub_right">
+        <pose>0.021855 -0.01023 -0.003348 1.570796327 0 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_23RM步兵_02_01_0005_0002_摩擦轮轮毂__默认_67e27ef0a81437ba.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.85 .16 .07 1</ambient><diffuse>.85 .16 .07 1</diffuse></material>
+      </visual>
+      <visual name="guard_right">
+        <pose>0.020615 -0.02077 0.006572 3.141592654 0 -3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2摩擦轮保护钣金45钢_镜像_默认_6677f45bb6ffebc6.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="guard_left">
+        <pose>0.020615 0.02325 0.006572 3.141592654 0 -3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2摩擦轮保护钣金45钢_默认_76c08bcf90818c6a.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="speed_adapter">
+        <pose>0.031465 0.00124 0.006572 1.570796327 0 1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/lym26_哨兵_测速连接件_V3_0_0_默认_d558f94048762de0.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="speed_module">
+        <pose>0.080670976 0.00784166 -0.016822774 1.570796327 0 -1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_裁判系统_测速模块_默认_1b29e48fa7367112.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.10 .12 .15 1</ambient><diffuse>.10 .12 .15 1</diffuse></material>
+      </visual>
+      <visual name="camera">
+        <pose>0.045291 0.01643 0.001147 1.570796327 0 -1.570796327</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/MV_CS004_10UMUC相机3103_默认_5a88966825bd3148.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.035 .04 .05 1</ambient><diffuse>.035 .04 .05 1</diffuse></material>
+      </visual>
+      <visual name="camera_guard">
+        <pose>0.047553843 0.02387 0.001147 1.570796327 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2相机侧面保护壳玻纤_默认_5deab7ae0e4fbb8a.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
+      <visual name="camera_base">
+        <pose>0.047553843 0.01643 -0.004898 0 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/Pitch2相机下面保护壳玻纤_默认_3f200f26da008384.stl</uri>
+          <scale>0.31 0.31 0.31</scale>
+        </mesh></geometry>
+        <material><ambient>.48 .53 .58 1</ambient><diffuse>.48 .53 .58 1</diffuse></material>
+      </visual>
       <collision name="barrel_envelope"><pose>.03 0 0 0 1.570796327 0</pose><geometry><cylinder><radius>.023</radius><length>.06</length></cylinder></geometry></collision>
     </link>
     <joint name="gimbal_pitch_joint" type="revolute">
@@ -62,7 +354,22 @@
       <pose>0 0 .365 0 0 0</pose>
       <inertial><mass>.12</mass><inertia><ixx>.00006</ixx><iyy>.00006</iyy><izz>.0001</izz></inertia></inertial>
       <collision name="housing"><geometry><cylinder><radius>.04</radius><length>.03</length></cylinder></geometry></collision>
-      <visual name="housing_visual"><geometry><cylinder><radius>.04</radius><length>.03</length></cylinder></geometry></visual>
+      <visual name="mid360">
+        <pose>0 0 0.001 1.570796327 0 0</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/mid360雷达_默认_4c4f04f343049bdf.stl</uri>
+          <scale>0.34 0.34 0.34</scale>
+        </mesh></geometry>
+        <material><ambient>.035 .04 .05 1</ambient><diffuse>.035 .04 .05 1</diffuse></material>
+      </visual>
+      <visual name="lidar_cover">
+        <pose>0 0 0.003068186 1.570796327 0 -3.141592654</pose>
+        <geometry><mesh>
+          <uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/雷达壳v1_2_默认_c4c8f646ef20fc49.stl</uri>
+          <scale>0.34 0.34 0.34</scale>
+        </mesh></geometry>
+        <material><ambient>.80 .84 .88 1</ambient><diffuse>.80 .84 .88 1</diffuse></material>
+      </visual>
       <sensor name="navigation_lidar3d" type="gpu_lidar">
         <topic>/wheel_legged/lidar</topic><ignition_frame_id>lidar_mount</ignition_frame_id>
         <always_on>true</always_on><update_rate>10</update_rate>
@@ -78,12 +385,22 @@
     <joint name="lidar_joint" type="fixed"><parent>chassis</parent><child>lidar_mount</child></joint>
     <link name="left_leg">
       <pose>0 0.125 .07 0 0 0</pose>
-      <inertial><pose>0 0 .03 0 0 0</pose><mass>.5</mass><inertia><ixx>.001</ixx><iyy>.003</iyy><izz>.0025</izz></inertia></inertial>
-      <visual name="slider_visual"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></visual>
+      <inertial>
+        <pose>-0.035721099 0.001458762 0.058318944 0 0 0</pose><mass>.5</mass>
+        <inertia><ixx>0.001350993</ixx><ixy>0.000049257</ixy><ixz>-0.000103127</ixz><iyy>0.002391064</iyy><iyz>0.000476757</iyz><izz>0.001648658</izz></inertia>
+      </inertial>
+      <visual name="slider_visual">
+        <pose>0 0 0.064 0 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_前_286a049757b9d479.stl</uri><scale>0.84 0.7 0.256</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
       <collision name="slider"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></collision>
-      <visual name="axle"><pose>0 0.0275 0 0 0 0</pose><geometry><box><size>.03 .055 .03</size></box></geometry></visual>
+      <visual name="axle">
+        <pose>0 0.035 0 1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_轮电机固定座_默认_a32ae2eed041827d.stl</uri><scale>0.75 0.75 1.4</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
       <!-- Low-friction anti-tip skids approximate pitch stabilization for this navigation MVP. -->
-      <visual name="rail"><pose>0 0 -.043 0 0 0</pose><geometry><box><size>.26 .02 .018</size></box></geometry></visual>
       <collision name="front_skid">
         <pose>0.12 0 -.054 0 0 0</pose><geometry><sphere><radius>.015</radius></sphere></geometry>
         <surface><friction><ode><mu>.01</mu><mu2>.01</mu2></ode></friction></surface>
@@ -99,16 +416,154 @@
     </joint>
     <link name="left_wheel">
       <pose>0 0.18 .07 0 0 0</pose>
-      <inertial><mass>.6</mass><inertia><ixx>.00086</ixx><iyy>.00147</iyy><izz>.00086</izz></inertia></inertial>
+      <inertial>
+        <pose>0.00001617 0.00234973 -0.00001078 0 0 0</pose><mass>.6</mass>
+        <inertia><ixx>0.000832039</ixx><ixy>0.000000002</ixy><ixz>-0.000000157</ixz><iyy>0.00157248</iyy><iyz>-0.000000002</iyz><izz>0.000831858</izz></inertia>
+      </inertial>
       <collision name="tire">
         <pose>0 0 0 1.570796327 0 0</pose>
         <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
         <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
       </collision>
-      <visual name="tire_visual">
-        <pose>0 0 0 1.570796327 0 0</pose>
-        <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
-        <material><diffuse>.06 .07 .08 1</diffuse></material>
+      <visual name="plate_01">
+        <pose>0 -0.01452708 0 -1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_02">
+        <pose>0 -0.01129884 0 -1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_中间板_c3cc331f3ea95c7c.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_03">
+        <pose>0 -0.0080706 0 -1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_04">
+        <pose>0 0.0080706 0 -1.570796327 -0.150732981 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_05">
+        <pose>0 0.01452708 0 -1.570796327 -0.150732981 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_06">
+        <pose>0 0.01129884 0 -1.570796327 -0.150732981 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_中间板_2377eeeb44fc420b.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="roller_01">
+        <pose>0.044195103 -0.01129884 0.041243489 -1.570796327 -0.579131979 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_02">
+        <pose>0.054024525 0.01129884 0.027121639 -1.570796327 -0.293532647 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_03">
+        <pose>-0.019157088 -0.01129884 0.057334445 1.570796327 -1.420063346 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_04">
+        <pose>0.014881373 -0.01129884 0.058589908 -1.570796327 -1.150330643 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_05">
+        <pose>0.055875707 -0.01129884 -0.023068115 -1.570796327 0.56326535 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_06">
+        <pose>0.002228112 -0.01129884 -0.060409172 1.570796327 1.435929976 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_07">
+        <pose>0.034534071 -0.01129884 -0.049614821 -1.570796327 1.134464014 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_08">
+        <pose>0.0594772 -0.01129884 0.010802554 -1.570796327 -0.007933315 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_09">
+        <pose>-0.047113309 -0.01129884 0.0378757 1.570796327 -0.848864682 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_10">
+        <pose>-0.060111387 -0.01129884 0.006391689 1.570796327 -0.277666017 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_11">
+        <pose>-0.054024525 -0.01129884 -0.027121639 1.570796327 0.293532647 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_12">
+        <pose>-0.030785257 -0.01129884 -0.052024038 1.570796327 0.864731311 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_13">
+        <pose>-0.034534071 0.01129884 0.049614821 1.570796327 -1.134464014 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_14">
+        <pose>-0.002228112 0.01129884 0.060409172 -1.570796327 -1.435929976 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_15">
+        <pose>0.019157088 0.01129884 -0.057334445 -1.570796327 1.420063346 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_16">
+        <pose>-0.0594772 0.01129884 -0.010802554 1.570796327 0.007933315 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_17">
+        <pose>0.030785257 0.01129884 0.052024038 -1.570796327 -0.864731311 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_18">
+        <pose>-0.055875707 0.01129884 0.023068115 1.570796327 -0.56326535 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_19">
+        <pose>-0.044195103 0.01129884 -0.041243489 1.570796327 0.579131979 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_20">
+        <pose>-0.014881373 0.01129884 -0.058589908 1.570796327 1.150330643 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_21">
+        <pose>0.047113309 0.01129884 -0.0378757 -1.570796327 0.848864682 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_22">
+        <pose>0.060111387 0.01129884 -0.006391689 -1.570796327 0.277666017 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
       </visual>
     </link>
     <joint name="left_wheel_joint" type="revolute">
@@ -126,12 +581,22 @@
     </plugin>
     <link name="right_leg">
       <pose>0 -0.125 .07 0 0 0</pose>
-      <inertial><pose>0 0 .03 0 0 0</pose><mass>.5</mass><inertia><ixx>.001</ixx><iyy>.003</iyy><izz>.0025</izz></inertia></inertial>
-      <visual name="slider_visual"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></visual>
+      <inertial>
+        <pose>-0.035721099 -0.001458762 0.058318944 0 0 0</pose><mass>.5</mass>
+        <inertia><ixx>0.001350993</ixx><ixy>-0.000049257</ixy><ixz>-0.000103127</ixz><iyy>0.002391064</iyy><iyz>-0.000476757</iyz><izz>0.001648658</izz></inertia>
+      </inertial>
+      <visual name="slider_visual">
+        <pose>0 0 0.064 0 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_后_a7c7ec5b09e2016d.stl</uri><scale>0.84 0.7 0.256</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
       <collision name="slider"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></collision>
-      <visual name="axle"><pose>0 -0.0275 0 0 0 0</pose><geometry><box><size>.03 .055 .03</size></box></geometry></visual>
+      <visual name="axle">
+        <pose>0 -0.035 0 -1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_轮电机固定座_默认_a32ae2eed041827d.stl</uri><scale>0.75 0.75 1.4</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
       <!-- Low-friction anti-tip skids approximate pitch stabilization for this navigation MVP. -->
-      <visual name="rail"><pose>0 0 -.043 0 0 0</pose><geometry><box><size>.26 .02 .018</size></box></geometry></visual>
       <collision name="front_skid">
         <pose>0.12 0 -.054 0 0 0</pose><geometry><sphere><radius>.015</radius></sphere></geometry>
         <surface><friction><ode><mu>.01</mu><mu2>.01</mu2></ode></friction></surface>
@@ -147,16 +612,154 @@
     </joint>
     <link name="right_wheel">
       <pose>0 -0.18 .07 0 0 0</pose>
-      <inertial><mass>.6</mass><inertia><ixx>.00086</ixx><iyy>.00147</iyy><izz>.00086</izz></inertia></inertial>
+      <inertial>
+        <pose>0.00001617 -0.00234973 -0.00001078 0 0 0</pose><mass>.6</mass>
+        <inertia><ixx>0.000832039</ixx><ixy>-0.000000002</ixy><ixz>-0.000000157</ixz><iyy>0.00157248</iyy><iyz>0.000000002</iyz><izz>0.000831858</izz></inertia>
+      </inertial>
       <collision name="tire">
         <pose>0 0 0 1.570796327 0 0</pose>
         <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
         <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
       </collision>
-      <visual name="tire_visual">
-        <pose>0 0 0 1.570796327 0 0</pose>
-        <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
-        <material><diffuse>.06 .07 .08 1</diffuse></material>
+      <visual name="plate_01">
+        <pose>0 0.01452708 0 1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_02">
+        <pose>0 0.01129884 0 1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_中间板_c3cc331f3ea95c7c.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_03">
+        <pose>0 0.0080706 0 1.570796327 0 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_04">
+        <pose>0 -0.0080706 0 1.570796327 0.150732981 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_05">
+        <pose>0 -0.01452708 0 1.570796327 0.150732981 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="plate_06">
+        <pose>0 -0.01129884 0 1.570796327 0.150732981 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_中间板_2377eeeb44fc420b.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.55 .59 .63 1</ambient><diffuse>.55 .59 .63 1</diffuse></material>
+      </visual>
+      <visual name="roller_01">
+        <pose>0.044195103 0.01129884 -0.041243489 1.570796327 0.579131979 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_02">
+        <pose>0.054024525 -0.01129884 -0.027121639 1.570796327 0.293532647 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_03">
+        <pose>-0.019157088 0.01129884 -0.057334445 -1.570796327 1.420063346 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_04">
+        <pose>0.014881373 0.01129884 -0.058589908 1.570796327 1.150330643 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_05">
+        <pose>0.055875707 0.01129884 0.023068115 1.570796327 -0.56326535 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_06">
+        <pose>0.002228112 0.01129884 0.060409172 -1.570796327 -1.435929976 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_07">
+        <pose>0.034534071 0.01129884 0.049614821 1.570796327 -1.134464014 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_08">
+        <pose>0.0594772 0.01129884 -0.010802554 1.570796327 0.007933315 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_09">
+        <pose>-0.047113309 0.01129884 -0.0378757 -1.570796327 0.848864682 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_10">
+        <pose>-0.060111387 0.01129884 -0.006391689 -1.570796327 0.277666017 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_11">
+        <pose>-0.054024525 0.01129884 0.027121639 -1.570796327 -0.293532647 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_12">
+        <pose>-0.030785257 0.01129884 0.052024038 -1.570796327 -0.864731311 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_13">
+        <pose>-0.034534071 -0.01129884 -0.049614821 -1.570796327 1.134464014 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_14">
+        <pose>-0.002228112 -0.01129884 -0.060409172 1.570796327 1.435929976 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_15">
+        <pose>0.019157088 -0.01129884 0.057334445 1.570796327 -1.420063346 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_16">
+        <pose>-0.0594772 -0.01129884 0.010802554 -1.570796327 -0.007933315 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_17">
+        <pose>0.030785257 -0.01129884 -0.052024038 1.570796327 0.864731311 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_18">
+        <pose>-0.055875707 -0.01129884 -0.023068115 -1.570796327 0.56326535 -3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_19">
+        <pose>-0.044195103 -0.01129884 0.041243489 -1.570796327 -0.579131979 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_20">
+        <pose>-0.014881373 -0.01129884 0.058589908 -1.570796327 -1.150330643 3.141592654</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_21">
+        <pose>0.047113309 -0.01129884 0.0378757 1.570796327 -0.848864682 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
+      </visual>
+      <visual name="roller_22">
+        <pose>0.060111387 -0.01129884 0.006391689 1.570796327 -0.277666017 0</pose>
+        <geometry><mesh><uri>file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl</uri><scale>1.07608 1.07608 1.07608</scale></mesh></geometry>
+        <material><ambient>.045 .05 .055 1</ambient><diffuse>.045 .05 .055 1</diffuse></material>
       </visual>
     </link>
     <joint name="right_wheel_joint" type="revolute">

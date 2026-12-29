@@ -13,14 +13,15 @@ from rmul.team_policy import (ACTIONS, AGENTS, FEATURES, FEATURES_V2, PERIOD, VE
 
 class TeamEnv:
     """Fixed-order six-agent decisions with 20 referee ticks per action and variable terminal length."""
-    def __init__(self, realism=DEFAULT_REALISM, rfid_height_mm=None, *, race=DEFAULT_RACE):
+    def __init__(self, realism=DEFAULT_REALISM, rfid_height_mm=None, *, race=DEFAULT_RACE, all_sentry=False):
+        self.all_sentry = all_sentry
         self.race = race
         self.realism = realism
         self.rfid_height_mm = rfid_height_mm
 
     def reset(self, seed):
         from rmul.arena import Arena
-        self.arena = Arena(seed=seed, race=self.race, realism=self.realism, rfid_height_mm=self.rfid_height_mm)
+        self.arena = Arena(seed=seed, all_sentry=self.all_sentry, race=self.race, realism=self.realism, rfid_height_mm=self.rfid_height_mm)
         return self.observe()
 
     def observe(self):
@@ -57,7 +58,7 @@ def evaluate_match(job):
     teams = {side: path}
     if opponent:
         teams[other(side)] = opponent
-    arena = Arena(seed=seed, race=race, teams=teams, realism=realism, rfid_height_mm=rfid_height_mm)
+    arena = Arena(seed=seed, race=race, teams=teams, all_sentry=TeamPolicy.load(path).all_sentry, realism=realism, rfid_height_mm=rfid_height_mm)
     g = arena.game
     while not g.winner:
         arena.step()

@@ -173,6 +173,7 @@ double MincoOptimizer::costFunctional(void * ptr, const VecDf & x, VecDf & g)
     magnitudeBounds,
     local_magnitudes,
     penaltyWeights,
+    opt_vars_.obstacles,
     cost,
     partialGradByTimes,
     partialGradByCoeffs,
@@ -211,6 +212,7 @@ void MincoOptimizer::constraintsFunctional(const VecDf & T,
   const VecDf & magnitudeBounds,
   const VecDf & local_magnitudes,
   const VecDf & penaltyWeights,
+  const std::vector<MovingObstacle> & obstacles,
   // outputs
   double & cost,
   VecDf & partialGradByTimes,
@@ -238,6 +240,7 @@ void MincoOptimizer::constraintsFunctional(const VecDf & T,
   VecDf max_pena(4);
   max_pena.setZero();
 
+  double elapsed = 0.0;
   // 3. Loop over pieces and samples
   for (int i = 0; i < piece_num; i++) {
     const Mat63f & c = coeffs.block<6, 3>(i * 6, 0);
@@ -329,6 +332,24 @@ void MincoOptimizer::constraintsFunctional(const VecDf & T,
         }
       }
 
+      // Compact C1 time window. Earlier durations shift this sample in world time.
+      double time_grad = 0.0;
+      constexpr double horizon = 0.8;
+      const double t = elapsed + s1;
+      if (!obstacles.empty() && t < horizon) {
+        const double fade = 1.0 - t / horizon;
+        for (const auto & obstacle : obstacles) {
+          const Eigen::Vector2d delta = pos.head<2>() - obstacle.center - t * obstacle.velocity;
+          const double distance = std::sqrt(delta.squaredNorm() + 1e-8);
+          const double overlap = obstacle.clearance - distance;
+          if (overlap <= 0.0) continue;
+          const double scale = obstacle.weight * fade * overlap;
+          const Eigen::Vector2d gradient = -2.0 * scale * fade / distance * delta;
+          tmp_cost += scale * fade * overlap;
+          gradPos.head<2>() += gradient;
+          time_grad -= gradient.dot(obstacle.velocity) + 2.0 * scale * overlap / horizon;
+        }
+      }
       const auto node = (j == 0 || j == integral_res) ? 0.5 : 1.0;
       const double alpha = j * integralFrac;
       partialGradByCoeffs.block<6, 3>(i * 6, 0) +=
@@ -337,8 +358,13 @@ void MincoOptimizer::constraintsFunctional(const VecDf & T,
       partialGradByTimes(i) +=
         (gradPos.dot(vel) + gradVel.dot(acc) + gradAcc.dot(jer)) * alpha * node * step +
         node * integralFrac * tmp_cost;
+      if (time_grad != 0.0) {
+        partialGradByTimes.head(i).array() += time_grad * node * step;
+        partialGradByTimes(i) += time_grad * alpha * node * step;
+      }
       cost += node * step * tmp_cost;
     }
+    elapsed += T(i);
   }
 
   // 4. Save penalty logs

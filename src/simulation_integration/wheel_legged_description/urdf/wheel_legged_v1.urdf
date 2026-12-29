@@ -1,11 +1,46 @@
 <?xml version="1.0"?>
 <robot name="wheel_legged_v1">
   <link name="chassis">
-    <inertial><mass value="6"/><inertia ixx=".04" iyy=".055" izz=".09" ixy="0" ixz="0" iyz="0"/></inertial>
+    <inertial>
+      <origin xyz="0.004266714 0.000057756 -0.062422398"/><mass value="6"/>
+      <inertia ixx="0.045885833" ixy="0.000072243" ixz="0.002411918" iyy="0.019694889" iyz="-0.000007968" izz="0.038267113"/>
+    </inertial>
     <collision><geometry><box size=".32 .26 .07"/></geometry></collision>
-    <visual><geometry><box size=".32 .26 .07"/></geometry><material name="blue"><color rgba=".09 .27 .52 1"/></material></visual>
-    <visual><origin xyz="0 0.125 -.08"/><geometry><box size=".052 .04 .1"/></geometry></visual>
-    <visual><origin xyz="0 -0.125 -.08"/><geometry><box size=".052 .04 .1"/></geometry></visual>
+    <visual name="body_visual">
+      <origin xyz="0 0 -0.016" rpy="0 0 -1.570796327"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_底盘线路保护壳_默认_9b90aaf211392cad.stl" scale="0.65 0.65 0.65"/></geometry>
+      <material name="graphite"><color rgba=".16 .18 .21 1"/></material>
+    </visual>
+    <visual name="frame_front">
+      <origin xyz="0.085 0 0" rpy="1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_前_286a049757b9d479.stl" scale="0.7 1.0 0.5"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="frame_left">
+      <origin xyz="0 0.115 0" rpy="1.570796327 0 -1.570796327"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_左_ad71deee0552d840.stl" scale="0.7 1.0 0.55"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="frame_back">
+      <origin xyz="-0.085 0 0" rpy="1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_后_a7c7ec5b09e2016d.stl" scale="0.7 1.0 0.5"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="frame_right">
+      <origin xyz="0 -0.115 0" rpy="1.570796327 0 -1.570796327"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_右_4af93a6536362b4e.stl" scale="0.7 1.0 0.55"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="left_sleeve">
+      <origin xyz="0 0.125 -0.066" rpy="0 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_左_ad71deee0552d840.stl" scale="1.0 0.85 0.264"/></geometry>
+      <material name="graphite"><color rgba=".16 .18 .21 1"/></material>
+    </visual>
+    <visual name="right_sleeve">
+      <origin xyz="0 -0.125 -0.066" rpy="0 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1纵向_右_4af93a6536362b4e.stl" scale="1.0 0.85 0.264"/></geometry>
+      <material name="graphite"><color rgba=".16 .18 .21 1"/></material>
+    </visual>
     <visual name="armor_front"><origin xyz=".157 0 0"/><geometry><box size=".006 .14 .055"/></geometry><material name="armor"><color rgba=".1 .6 1 1"/></material></visual>
     <visual name="armor_back"><origin xyz="-.157 0 0"/><geometry><box size=".006 .14 .055"/></geometry><material name="armor"/></visual>
     <visual name="armor_left"><origin xyz="0 .127 0"/><geometry><box size=".14 .006 .055"/></geometry><material name="armor"/></visual>
@@ -56,10 +91,21 @@
     </sensor>
   </gazebo>
   <link name="left_leg">
-    <inertial><origin xyz="0 0 .03"/><mass value=".5"/><inertia ixx=".001" iyy=".003" izz=".0025" ixy="0" ixz="0" iyz="0"/></inertial>
-    <visual><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></visual>
+    <inertial>
+      <origin xyz="-0.035721099 0.001458762 0.058318944"/><mass value=".5"/>
+      <inertia ixx="0.001350993" ixy="0.000049257" ixz="-0.000103127" iyy="0.002391064" iyz="0.000476757" izz="0.001648658"/>
+    </inertial>
+    <visual name="slider_visual">
+      <origin xyz="0 0 0.064" rpy="0 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_前_286a049757b9d479.stl" scale="0.84 0.7 0.256"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
     <collision><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></collision>
-    <visual><origin xyz="0 0.0275 0"/><geometry><box size=".03 .055 .03"/></geometry></visual>
+    <visual name="axle">
+      <origin xyz="0 0.035 0" rpy="1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_轮电机固定座_默认_a32ae2eed041827d.stl" scale="0.75 0.75 1.4"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
     <visual><origin xyz="0 0 -.043"/><geometry><box size=".26 .02 .018"/></geometry></visual>
     <collision><origin xyz=".12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
     <collision><origin xyz="-.12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
@@ -69,8 +115,150 @@
     <axis xyz="0 0 1"/><limit lower="0" upper=".18" effort="300" velocity=".25"/>
   </joint>
   <link name="left_wheel">
-    <inertial><mass value=".6"/><inertia ixx=".00086" iyy=".00147" izz=".00086" ixy="0" ixz="0" iyz="0"/></inertial>
-    <visual><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></visual>
+    <inertial>
+      <origin xyz="0.00001617 0.00234973 -0.00001078"/><mass value=".6"/>
+      <inertia ixx="0.000832039" ixy="0.000000002" ixz="-0.000000157" iyy="0.00157248" iyz="-0.000000002" izz="0.000831858"/>
+    </inertial>
+    <visual name="plate_01">
+      <origin xyz="0 -0.01452708 0" rpy="-1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_02">
+      <origin xyz="0 -0.01129884 0" rpy="-1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_中间板_c3cc331f3ea95c7c.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_03">
+      <origin xyz="0 -0.0080706 0" rpy="-1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_04">
+      <origin xyz="0 0.0080706 0" rpy="-1.570796327 -0.150732981 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_05">
+      <origin xyz="0 0.01452708 0" rpy="-1.570796327 -0.150732981 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_06">
+      <origin xyz="0 0.01129884 0" rpy="-1.570796327 -0.150732981 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_中间板_2377eeeb44fc420b.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="roller_01">
+      <origin xyz="0.044195103 -0.01129884 0.041243489" rpy="-1.570796327 -0.579131979 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_02">
+      <origin xyz="0.054024525 0.01129884 0.027121639" rpy="-1.570796327 -0.293532647 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_03">
+      <origin xyz="-0.019157088 -0.01129884 0.057334445" rpy="1.570796327 -1.420063346 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_04">
+      <origin xyz="0.014881373 -0.01129884 0.058589908" rpy="-1.570796327 -1.150330643 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_05">
+      <origin xyz="0.055875707 -0.01129884 -0.023068115" rpy="-1.570796327 0.56326535 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_06">
+      <origin xyz="0.002228112 -0.01129884 -0.060409172" rpy="1.570796327 1.435929976 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_07">
+      <origin xyz="0.034534071 -0.01129884 -0.049614821" rpy="-1.570796327 1.134464014 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_08">
+      <origin xyz="0.0594772 -0.01129884 0.010802554" rpy="-1.570796327 -0.007933315 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_09">
+      <origin xyz="-0.047113309 -0.01129884 0.0378757" rpy="1.570796327 -0.848864682 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_10">
+      <origin xyz="-0.060111387 -0.01129884 0.006391689" rpy="1.570796327 -0.277666017 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_11">
+      <origin xyz="-0.054024525 -0.01129884 -0.027121639" rpy="1.570796327 0.293532647 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_12">
+      <origin xyz="-0.030785257 -0.01129884 -0.052024038" rpy="1.570796327 0.864731311 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_13">
+      <origin xyz="-0.034534071 0.01129884 0.049614821" rpy="1.570796327 -1.134464014 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_14">
+      <origin xyz="-0.002228112 0.01129884 0.060409172" rpy="-1.570796327 -1.435929976 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_15">
+      <origin xyz="0.019157088 0.01129884 -0.057334445" rpy="-1.570796327 1.420063346 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_16">
+      <origin xyz="-0.0594772 0.01129884 -0.010802554" rpy="1.570796327 0.007933315 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_17">
+      <origin xyz="0.030785257 0.01129884 0.052024038" rpy="-1.570796327 -0.864731311 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_18">
+      <origin xyz="-0.055875707 0.01129884 0.023068115" rpy="1.570796327 -0.56326535 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_19">
+      <origin xyz="-0.044195103 0.01129884 -0.041243489" rpy="1.570796327 0.579131979 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_20">
+      <origin xyz="-0.014881373 0.01129884 -0.058589908" rpy="1.570796327 1.150330643 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_21">
+      <origin xyz="0.047113309 0.01129884 -0.0378757" rpy="-1.570796327 0.848864682 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_22">
+      <origin xyz="0.060111387 0.01129884 -0.006391689" rpy="-1.570796327 0.277666017 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
     <collision><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></collision>
   </link>
   <joint name="left_wheel_joint" type="continuous">
@@ -78,10 +266,21 @@
     <axis xyz="0 1 0"/><limit effort="20" velocity="25"/>
   </joint>
   <link name="right_leg">
-    <inertial><origin xyz="0 0 .03"/><mass value=".5"/><inertia ixx=".001" iyy=".003" izz=".0025" ixy="0" ixz="0" iyz="0"/></inertial>
-    <visual><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></visual>
+    <inertial>
+      <origin xyz="-0.035721099 -0.001458762 0.058318944"/><mass value=".5"/>
+      <inertia ixx="0.001350993" ixy="-0.000049257" ixz="-0.000103127" iyy="0.002391064" iyz="-0.000476757" izz="0.001648658"/>
+    </inertial>
+    <visual name="slider_visual">
+      <origin xyz="0 0 0.064" rpy="0 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_过洞哨兵_底盘_铝方管30x25x1横向_后_a7c7ec5b09e2016d.stl" scale="0.84 0.7 0.256"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
     <collision><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></collision>
-    <visual><origin xyz="0 -0.0275 0"/><geometry><box size=".03 .055 .03"/></geometry></visual>
+    <visual name="axle">
+      <origin xyz="0 -0.035 0" rpy="-1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_轮电机固定座_默认_a32ae2eed041827d.stl" scale="0.75 0.75 1.4"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
     <visual><origin xyz="0 0 -.043"/><geometry><box size=".26 .02 .018"/></geometry></visual>
     <collision><origin xyz=".12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
     <collision><origin xyz="-.12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
@@ -91,8 +290,150 @@
     <axis xyz="0 0 1"/><limit lower="0" upper=".18" effort="300" velocity=".25"/>
   </joint>
   <link name="right_wheel">
-    <inertial><mass value=".6"/><inertia ixx=".00086" iyy=".00147" izz=".00086" ixy="0" ixz="0" iyz="0"/></inertial>
-    <visual><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></visual>
+    <inertial>
+      <origin xyz="0.00001617 -0.00234973 -0.00001078"/><mass value=".6"/>
+      <inertia ixx="0.000832039" ixy="-0.000000002" ixz="-0.000000157" iyy="0.00157248" iyz="0.000000002" izz="0.000831858"/>
+    </inertial>
+    <visual name="plate_01">
+      <origin xyz="0 0.01452708 0" rpy="1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_02">
+      <origin xyz="0 0.01129884 0" rpy="1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_中间板_c3cc331f3ea95c7c.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_03">
+      <origin xyz="0 0.0080706 0" rpy="1.570796327 0 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/全向轮轮板_外侧板_016532a51738ee01.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_04">
+      <origin xyz="0 -0.0080706 0" rpy="1.570796327 0.150732981 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_05">
+      <origin xyz="0 -0.01452708 0" rpy="1.570796327 0.150732981 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_外侧板_53d1d4eeb34bf67c.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="plate_06">
+      <origin xyz="0 -0.01129884 0" rpy="1.570796327 0.150732981 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_哨兵_全向轮轮板旋转_中间板_2377eeeb44fc420b.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="silver"><color rgba=".55 .59 .63 1"/></material>
+    </visual>
+    <visual name="roller_01">
+      <origin xyz="0.044195103 0.01129884 -0.041243489" rpy="1.570796327 0.579131979 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_02">
+      <origin xyz="0.054024525 -0.01129884 -0.027121639" rpy="1.570796327 0.293532647 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_03">
+      <origin xyz="-0.019157088 0.01129884 -0.057334445" rpy="-1.570796327 1.420063346 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_04">
+      <origin xyz="0.014881373 0.01129884 -0.058589908" rpy="1.570796327 1.150330643 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_05">
+      <origin xyz="0.055875707 0.01129884 0.023068115" rpy="1.570796327 -0.56326535 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_06">
+      <origin xyz="0.002228112 0.01129884 0.060409172" rpy="-1.570796327 -1.435929976 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_07">
+      <origin xyz="0.034534071 0.01129884 0.049614821" rpy="1.570796327 -1.134464014 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_08">
+      <origin xyz="0.0594772 0.01129884 -0.010802554" rpy="1.570796327 0.007933315 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_09">
+      <origin xyz="-0.047113309 0.01129884 -0.0378757" rpy="-1.570796327 0.848864682 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_10">
+      <origin xyz="-0.060111387 0.01129884 -0.006391689" rpy="-1.570796327 0.277666017 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_11">
+      <origin xyz="-0.054024525 0.01129884 0.027121639" rpy="-1.570796327 -0.293532647 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_12">
+      <origin xyz="-0.030785257 0.01129884 0.052024038" rpy="-1.570796327 -0.864731311 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_13">
+      <origin xyz="-0.034534071 -0.01129884 -0.049614821" rpy="-1.570796327 1.134464014 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_14">
+      <origin xyz="-0.002228112 -0.01129884 -0.060409172" rpy="1.570796327 1.435929976 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_15">
+      <origin xyz="0.019157088 -0.01129884 0.057334445" rpy="1.570796327 -1.420063346 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_16">
+      <origin xyz="-0.0594772 -0.01129884 0.010802554" rpy="-1.570796327 -0.007933315 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_17">
+      <origin xyz="0.030785257 -0.01129884 -0.052024038" rpy="1.570796327 0.864731311 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_18">
+      <origin xyz="-0.055875707 -0.01129884 -0.023068115" rpy="-1.570796327 0.56326535 -3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_19">
+      <origin xyz="-0.044195103 -0.01129884 0.041243489" rpy="-1.570796327 -0.579131979 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_20">
+      <origin xyz="-0.014881373 -0.01129884 0.058589908" rpy="-1.570796327 -1.150330643 3.141592654"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_21">
+      <origin xyz="0.047113309 -0.01129884 0.0378757" rpy="1.570796327 -0.848864682 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
+    <visual name="roller_22">
+      <origin xyz="0.060111387 -0.01129884 0.006391689" rpy="1.570796327 -0.277666017 0"/>
+      <geometry><mesh filename="file:///home/liu/ds_nav/src/simulation_integration/huananhu_sim_resources/models/huananhu_demo/meshes/n_26_全向轮滚轮_默认_90282801f6dab757.stl" scale="1.07608 1.07608 1.07608"/></geometry>
+      <material name="rubber"><color rgba=".045 .05 .055 1"/></material>
+    </visual>
     <collision><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></collision>
   </link>
   <joint name="right_wheel_joint" type="continuous">

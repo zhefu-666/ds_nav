@@ -19,6 +19,7 @@ find_package(nav2_core REQUIRED)
 find_package(nav2_costmap_2d REQUIRED)
 find_package(nav2_util REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
 find_package(rcl_interfaces REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
@@ -88,6 +89,7 @@ ament_target_dependencies(${library_name}
   nav2_costmap_2d
   nav2_util
   nav_msgs
+  sensor_msgs
   pluginlib
   rcl_interfaces
   rclcpp
@@ -127,6 +129,7 @@ ament_export_dependencies(
   nav2_costmap_2d
   nav2_util
   nav_msgs
+  sensor_msgs
   rclcpp
   rclcpp_lifecycle
   rcl_interfaces
@@ -137,6 +140,9 @@ ament_export_dependencies(
 ament_export_targets(${library_name})
 if(BUILD_TESTING)
   enable_testing()
+  add_executable(test_moving_cost test/test_moving_cost.cpp)
+  target_link_libraries(test_moving_cost ${library_name})
+  add_test(NAME moving_cost COMMAND test_moving_cost)
   add_executable(test_smac_repeated_query test/test_smac_repeated_query.cpp)
   target_link_libraries(test_smac_repeated_query ${library_name})
   ament_target_dependencies(test_smac_repeated_query nav2_costmap_2d rclcpp_lifecycle rog_map)

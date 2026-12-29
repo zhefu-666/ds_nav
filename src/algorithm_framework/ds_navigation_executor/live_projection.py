@@ -5,7 +5,7 @@ import hashlib
 import math
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, find_objects, label
 
 
 @dataclass(frozen=True)
@@ -30,9 +30,44 @@ class Overlay:
     occupied_cells: int
     observed_occupied: np.ndarray
     last_occupied_ns: np.ndarray | None = None
+    history: tuple = ()
+    predicted_cells: int = 0
 
 
-def fuse(grid, observation, clearance, previous=None, unknown_clear_ns=2_000_000_000):
+def predict(blocked, fresh, cell, stamp, previous):
+    """Sweep isolated returns for 0.8 s. Never feed predictions back as hits."""
+    labels, _ = label(fresh, np.ones((3, 3)))
+    groups = []
+    for i, box in enumerate(find_objects(labels), 1):
+        if max(b.stop-b.start for b in box)*cell > .85:
+            continue
+        y, x = np.nonzero(labels[box] == i)
+        if len(y) >= 3:
+            groups.append((y+box[0].start, x+box[1].start))
+    centers = tuple((float(y.mean()), float(x.mean())) for y,x in groups)
+    # Retain compact centroids only. A time window avoids differentiating
+    # adjacent quantized cells and keeps the estimator independent of wall time.
+    history = tuple((t, c) for t, c in (previous.history if previous else ())
+                    if 0 < stamp-t <= 650_000_000)
+    if history and stamp-history[0][0] >= 350_000_000:
+        anchor, old = history[0]
+        dt = (stamp-anchor)*1e-9
+        radius = .6*dt/cell
+        for center, (y, x) in zip(centers, groups):
+            matches = [c for c in old if math.dist(c, center) <= radius]
+            if len(matches) != 1 or sum(math.dist(matches[0], c) <= radius for c in centers) != 1:
+                continue
+            shift = (np.array(center)-matches[0])*(.8/dt)
+            if np.linalg.norm(shift)*cell < .06:
+                continue
+            for dy, dx in np.rint(np.linspace((0,0), shift, 1+math.ceil(max(abs(shift))))).astype(int):
+                rows, cols = y+dy, x+dx
+                valid = (rows >= 0) & (cols >= 0) & (rows < blocked.shape[0]) & (cols < blocked.shape[1])
+                blocked[rows[valid], cols[valid]] = True
+    return history + ((stamp, centers),)
+
+
+def fuse(grid, observation, clearance, previous=None, unknown_clear_ns=2_000_000_000, *, predictive=False):
     values = np.frombuffer(observation.values, dtype=np.int8)
     if (observation.width <= 0 or observation.height <= 0
             or len(values) != observation.width * observation.height
@@ -91,6 +126,12 @@ def fuse(grid, observation, clearance, previous=None, unknown_clear_ns=2_000_000
     # Prior obstacles have already been inflated. Do not enlarge a prior
     # obstacle just because a matching obstacle was observed in the same cell.
     blocked &= grid.prior_free
+    count = int(blocked.sum())
+    history = ()
+    if predictive:
+        fresh = np.zeros_like(blocked)
+        fresh[y[occupied]//subdivision, x[occupied]//subdivision] = True
+        history = predict(blocked, fresh & grid.prior_free, grid.cell, observation.stamp_ns, previous)
     if blocked.any():
         distance = distance_transform_edt(~blocked) * grid.cell
         safe = grid.safe & (distance >= clearance + math.sqrt(2.) * grid.cell)
@@ -101,13 +142,14 @@ def fuse(grid, observation, clearance, previous=None, unknown_clear_ns=2_000_000
     last_occupied_ns.setflags(write=False)
     revision = hashlib.sha256(safe.tobytes()).hexdigest()
     return Overlay(observation.stamp_ns, observation.receipt_wall, revision, safe,
-                   int(np.count_nonzero(blocked)), observed, last_occupied_ns)
+                   count, observed, last_occupied_ns, history, int(blocked.sum())-count)
 
 
 class LiveProjection:
     """One preprocessing thread, one pending observation, no control-thread grid conversions."""
 
-    def __init__(self, grid, clearance):
+    def __init__(self, grid, clearance, predictive=False):
+        self.predictive = predictive
         self.grid, self.clearance = grid, clearance
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix='rog_projection')
         self.future = None
@@ -129,7 +171,8 @@ class LiveProjection:
             except ValueError:
                 self.latest = None
         if self.future is None and self.pending is not None:
-            self.future = self.worker.submit(fuse, self.grid, self.pending, self.clearance, self.latest)
+            self.future = self.worker.submit(fuse, self.grid, self.pending, self.clearance, self.latest,
+                                             predictive=self.predictive)
             self.pending = None
 
     def valid(self, now):

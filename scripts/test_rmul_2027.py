@@ -239,6 +239,50 @@ def test_simultaneous_fatal_hits_and_no_time_extension():
     assert not g.launch(a, 25.)
 
 
+@pytest.mark.parametrize('name,y,normal,fast', [
+    ('red_1', 0., .28, 1.5), ('red_3', 0., .28, 1.5),
+    ('red_7', 0., .20, 1.2), ('red_7', 4.46, .09, .35)])
+def test_match_speed_route_limits(name, y, normal, fast):
+    for arena, cap, gain, yaw_limit in ((Arena(), normal, 1.5, .5),
+                                        (Arena(match_speed=True), fast, 2.5, 1.8)):
+        u = arena.game.units[name]
+        u.pose = (-3., y, 0.)
+        for dist in (2., .1):
+            arena.paths[name] = [(-3.+dist, y)]
+            assert arena.drive(u, 'route') == pytest.approx((min(cap, gain*dist), 0., 0.))
+        if u.wheel_legged:
+            u.pose = (-3., y, -1.)
+            assert arena.drive(u, 'route') == pytest.approx((0., 0., yaw_limit))
+
+
+def test_match_speed_omni_power():
+    a = Arena(match_speed=True, autonomy=True)
+    names = ('red_1', 'red_3', 'blue_1', 'blue_3')
+    starts = {n: a.game.units[n].pose for n in names}
+    peak = dict.fromkeys(names, 0.)
+    for _ in range(12*HZ):
+        a.step()
+        assert not any(e[0] == 'power_cut' and e[1] in names for e in a.game.events)
+        for n in names:
+            peak[n] = max(peak[n], a.game.units[n].watts)
+    for n in names:
+        assert a.game.units[n].pose != starts[n] and peak[n] == pytest.approx(86.75)
+
+
+def test_match_speed_race_waits_for_compression():
+    a = Arena(race=True, match_speed=True)
+    name = 'red_7'
+    seen_motion = False
+    for _ in range(2*HZ):
+        a.step()
+        vx = a.velocity[name][0]
+        if a.leg_height[name] >= .21:
+            assert vx == 0.
+        assert abs(vx) <= .35
+        seen_motion |= vx > 0.
+    assert seen_motion
+
+
 def test_race_opening_and_early_return_crouch():
     a = Arena(race=True)
     names = {'red_7', 'blue_7'}
@@ -510,6 +554,96 @@ def test_rule_autonomy_distinguishes_roles_and_supply():
     assert a.orders['red_3']=='retreat_heal'
 
 
+def test_autonomous_supply_attack_and_masks():
+    import numpy as np
+    from rmul.control import ACTIONS, FEATURES, autonomous
+
+    base = dict(infantry=1, hp=1., ammo=1., remaining=.8, near_here=1,
+                near_owner=1, mid_owner=1)
+    for changes, expected in [
+        (dict(hp=.35), 'retreat_heal'), (dict(hp=.42, enemy_control=1), 'retreat_heal'),
+        (dict(remaining=.45, ammo=.20), 'retreat_heal'), (dict(ammo=.15), 'retreat_heal'),
+        (dict(remaining=.65, hp=.44), 'retreat_heal'),
+        (dict(remaining=.2, enemy_control=1), 'engage'), (dict(remaining=.4), 'engage'),
+        (dict(enemy_control=1), 'engage'), ({}, 'hold'), (dict(heat=.85), 'flank'),
+        (dict(near_enemy=1), 'flank'), (dict(mid_owner=0, near_here=0), 'flank'),
+        (dict(infantry=0, wheel_sentry=1, mid_here=1, ammo=.1), 'hold'),
+    ]:
+        obs = {**base, **changes}
+        row = np.array([obs.get(k, 0.) for k in FEATURES])
+        for bits in range(1, 16):
+            mask = np.array([bool(bits & (1 << i)) for i in range(4)])
+            action = autonomous(row, mask)
+            assert mask[ACTIONS.index(action)]
+            if mask.all():
+                assert action == expected
+
+
+@pytest.mark.parametrize('team', ['red', 'blue'])
+def test_huananhu_slot7_detour(team):
+    from rmul.field import passable
+    from rmul.gazebo_backend import _configure_routes
+
+    arena = Arena()
+    name = f'{team}_7'
+    u = arena.game.units[name]
+    _configure_routes(arena, dict.fromkeys(arena.paths, 'F'))
+    assert arena.paths[name] == [mirror(p, team) for p in ((-.72, 4.46), (-.72, 1.8))]
+    _configure_routes(arena, dict.fromkeys(arena.paths, 'B'))
+    path = arena.paths[name]
+    assert path == [mirror(p, team) for p in ((-4., -1.75), (-.72, -1.75), (-.72, 1.8))]
+    start = u.pose[:2]
+    for end in path:
+        steps = math.ceil(math.dist(start, end) / .01)
+        for i in range(steps + 1):
+            point = tuple(a + (b-a)*i/steps for a, b in zip(start, end))
+            assert passable(point, .43), point
+        start = end
+
+    arena.index[name] = 1
+    u.pose = (*path[0], 0. if team == 'red' else math.pi)
+    vx, _, omega = arena.drive(u, 'flank')
+    assert vx > 0 and abs(omega) < 1e-9
+
+
+def test_cleanup_stale_gazebo(tmp_path, monkeypatch):
+    import os
+    import signal
+    from rmul import gazebo_backend as backend
+
+    uid = os.getuid()
+    gazebo = 'ign gazebo -r -s /tmp/arena.sdf'
+    for pid, cmd in enumerate([
+        gazebo, gazebo, gazebo, gazebo, 'ign gazebo -s other.sdf',
+        'bash\0-c\0' + gazebo, '/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge\0config_file:=bridge.yaml',
+        '/usr/bin/ign\0gazebo\0-s\0rmul_fidelity_verify/world.sdf',
+        '/opt/ros/humble/lib/ros_gz_bridge/parameter_bridge\0other.yaml',
+        'ruby\0/usr/bin/ign\0gazebo\0-s\0rmul/world.sdf',
+        'python3\0-B\0/home/liu/ds_nav/scripts/sim_rmul_gazebo.py\0--autonomy',
+        'bash\0-c\0echo sim_rmul_gazebo.py',
+    ], 10):
+        proc = tmp_path/str(pid)
+        proc.mkdir()
+        (proc/'status').write_text(f'Uid: {uid + (pid == 12)} 0 0 0')
+        (proc/'cmdline').write_bytes(cmd.encode() + b'\0')
+    (tmp_path/'22').mkdir()  # exited before status read
+    sent = []
+    monkeypatch.setattr(backend, 'Path', lambda path: tmp_path if path == '/proc' else Path(path))
+    monkeypatch.setattr(os, 'getpid', lambda: 10)
+    monkeypatch.setattr(os, 'getppid', lambda: 11)
+    monkeypatch.setattr(os, 'pidfd_open', lambda pid: os.open('/dev/null', os.O_RDONLY))
+    monkeypatch.setattr(signal, 'pidfd_send_signal', lambda fd, sig: sent.append(sig))
+    assert sorted(backend.cleanup_stale_gazebo(0)['terminated']) == [13, 16, 17, 19, 20]
+    assert sent == [signal.SIGTERM]*5
+    sent.clear()
+    from unittest.mock import Mock
+    poller = Mock()
+    poller.poll.return_value = []
+    monkeypatch.setattr(backend.select, 'poll', lambda: poller)
+    assert sorted(backend.cleanup_stale_gazebo(0)['killed']) == [13, 16, 17, 19, 20]
+    assert sent == [signal.SIGTERM]*5 + [signal.SIGKILL]*5
+
+
 def test_seeded_observations_and_faults_preserve_truth():
     import numpy as np
     from rmul_team_env import TeamEnv, FEATURES_V2, inputs
@@ -544,6 +678,15 @@ def test_dual_sentry_scene_uses_cad_wheels_and_separate_leg_chassis(tmp_path):
     profiles = {n: 'F' if u.wheel_legged else 'B' for n,u in units.items()}
     world(tmp_path, profiles, units)
     arena = ET.parse(tmp_path/'arena.sdf').find('world')
+    wheel = ET.parse(RESOURCES.parent/'wheel_legged_description/models/wheel_legged_v1/model.sdf')
+    for tree in (arena, wheel):
+        assert not any(uri.text.startswith('model://') for uri in tree.iter('uri'))
+        meshes = tree.findall('.//mesh/uri')
+        assert meshes
+        for uri in meshes:
+            assert uri.text.startswith('file:///')
+            assert Path(uri.text.removeprefix('file://')).is_file()
+    assert arena.find("model[@name='rmul_2027']//mesh/uri") is not None
     for n,u in units.items():
         m = arena.find(f"model[@name='{n}']")
         assert m.find(".//visual[@name='barrel_17mm']") is not None
@@ -557,8 +700,60 @@ def test_dual_sentry_scene_uses_cad_wheels_and_separate_leg_chassis(tmp_path):
             for link in ('cad_base','wheel_1','wheel_2','wheel_3','wheel_4'):
                 assert m.find(f"link[@name='{link}']/visual/geometry/mesh") is not None
                 assert m.find(f"joint[@name='{link}_mount']/parent").text == 'chassis'
-            for uri in m.iter('uri'):
-                assert (RESOURCES/'models'/uri.text.removeprefix('model://')).is_file()
+
+
+def test_huananhu_full_gimbal_mounts_and_inspection(tmp_path):
+    import xml.etree.ElementTree as ET
+    from sim_rmul_gazebo import RESOURCES, inspect_world, world
+    from rmul.gazebo_backend import _FASTENER_TOKENS
+
+    units = League().units
+    world(tmp_path, {n: 'F' if u.wheel_legged else 'B' for n, u in units.items()}, units)
+    inspect_world(tmp_path)
+    report = json.loads((tmp_path/'inspection.json').read_text())
+    assert set(report) == set(units)
+    arena = ET.parse(tmp_path/'arena.sdf').find('world')
+    assert not any(uri.text.startswith('model://') for uri in arena.iter('uri'))
+    cad = ET.parse(RESOURCES/'models/huananhu_demo/model.sdf').find('model')
+    counts = dict(yaw1=233, yaw1_motor_rotor=1, yaw2=44, yaw2_motor_rotor=4,
+                  pitch1_crank=8, pitch1_rocker=80, pitch1_coupler=5,
+                  gas_1_barrel=1, gas_2_barrel=1, pitch2_head=165)
+    for name, result in report.items():
+        assert result['armor_count'] == 4 and result['launchers'] == 1
+        assert result['initial_within_600'] and result['sdf_within_28kg']
+        model = arena.find(f"model[@name='{name}']")
+        if units[name].wheel_legged:
+            assert model.find("link[@name='pitch2_head']") is None
+            continue
+        assert result['sdf_mass_kg'] == 20.78
+        assert model.findtext(".//visual[@name='barrel_17mm']/transparency") == '1'
+        removed = 0
+        for key, count in dict(counts, cad_base=922, **{f'wheel_{i}': 51 for i in range(1, 5)}).items():
+            link = model.find(f"link[@name='{key}']")
+            joint = model.find(f"joint[@name='{key}_mount']")
+            parent = 'gimbal_pitch' if key == 'pitch2_head' else 'gimbal_yaw'
+            if key not in counts:
+                parent = 'chassis'
+            else:
+                assert float(link.findtext('inertial/mass', '0')) == 0
+            assert joint.get('type') == 'fixed' and joint.findtext('parent') == parent
+            assert joint.findtext('child') == key
+            assert link.find('collision') is None
+            meshes = link.findall('visual/geometry/mesh/uri')
+            originals = cad.findall(f"link[@name='{key}']/visual/geometry/mesh/uri")
+            assert len(originals) == count
+            retained = [u for u in originals if not any(
+                token in Path(u.text).name.lower() for token in _FASTENER_TOKENS)]
+            assert len(meshes) == len(retained) > 0
+            removed += count - len(meshes)
+            for uri, original in zip(meshes, retained):
+                assert uri.text.isascii() and uri.text.startswith('file:///')
+                path = Path(uri.text.removeprefix('file://'))
+                source = RESOURCES/'models'/original.text.removeprefix('model://')
+                assert path.is_file() and path.samefile(source)
+                if not source.name.isascii():
+                    assert path.is_symlink()
+        assert removed >= 800
 
 
 @pytest.mark.parametrize('chassis,launcher,hp,power,cap,cool', [
@@ -1044,3 +1239,198 @@ def test_team_defaults_and_environment_overrides():
     assert not args.race
     with pytest.raises(SystemExit):
         resolve_environment(parser, parser.parse_args(['--rfid-height-mm', '101']))
+
+
+@pytest.mark.parametrize('profile', ['normal', 'league'])
+def test_camera_gates_decision_and_aim(profile):
+    from rmul.arena import sight
+    from rmul.team_policy import inputs
+    a, u, target, poses, feedback = firing_lane(realism=profile, autonomy=True)
+    feedback[u.name]['gimbal_yaw_joint'] = math.pi
+    a.step(poses, feedback)
+    assert a.observed[u.name]['enemy'] is None
+    assert a.aim[u.name] == (0., 0.) and a.fire_state[u.name] == 'no_target'
+    assert a.shoot(u, sight(a.game, u)) == 'no_target'
+    assert not inputs(a, 'red')[0][2, 14:17].any()
+    # A new camera sample after turning back into the firing lane.
+    feedback[u.name]['gimbal_yaw_joint'] = 0.
+    a.step(poses, feedback)
+    a.step(poses, feedback)
+    assert a.aim[u.name] != (0., 0.)
+    assert a.fire_state[u.name] in ('feeding', 'fired')
+    assert a.conditions.memory[u.name][target.name].pose != target.pose
+
+
+@pytest.mark.parametrize('slot', [1, 3, 7])
+def test_role_camera_and_seeded_pose(slot):
+    from rmul.team_policy import inputs
+
+    def sample(seed):
+        a, _, target, _, _ = firing_lane(realism='league', seed=seed)
+        u = a.game.units[f'red_{slot}']
+        a.game.units['red_7'].pose, u.pose = u.pose, a.game.units['red_7'].pose
+        a.gimbal[u.name] = math.radians(42), 0.
+        c = a.conditions
+        cfg = c.roles[u.name]
+        infantry, sentry = c.roles['red_3'], c.roles['red_7']
+        assert sentry == c.roles['red_1']
+        for k in ('pose_sigma_m', 'yaw_sigma_rad', 'range_sigma_m'):
+            assert infantry[k] > sentry[k] > 0
+        assert infantry['memory_ticks'] < sentry['memory_ticks']
+        a.extended = True
+        row = inputs(a, 'red')[0][(1, 3, 7).index(slot)]
+        assert row[38] == cfg['pose_sigma_m']
+        assert row[3]*6 != u.pose[0] and row[6] != 0
+        assert (target.name in c.memory[u.name]) == (slot != 3)
+        assert row[14] == (slot != 3)
+        assert inputs(a, 'red')[0][(1, 3, 7).index(slot)].tolist() == row.tolist()
+        return row.tolist()
+
+    assert sample(27) == sample(27)
+    assert sample(27) != sample(28)
+
+
+@pytest.mark.parametrize('slot', [3, 7])
+def test_memory_decay_without_truth_updates(slot):
+    from rmul.team_policy import inputs
+    a, shooter, target, _, _ = firing_lane(realism='league')
+    u = a.game.units[f'red_{slot}']
+    shooter.pose, u.pose = u.pose, shooter.pose
+    c = a.conditions
+    a.gimbal = dict.fromkeys(a.gimbal, None)
+    a.gimbal[u.name] = (0., 0.)
+    original = a.observation(u)[1]
+    assert original.confidence == 1.
+    target.pose = (2., 1., 0.)
+    a.gimbal[u.name] = (math.pi, 0.)
+    ttl = c.roles[u.name]['memory_ticks']
+    for age in range(1, ttl+2):
+        a.game.tick = age
+        c.advance(a.game)
+        row = inputs(a, 'red')[0][(1, 3, 7).index(slot)]
+        assert a.view(u) is None
+        assert row[14] == pytest.approx(1-age/(ttl+1))
+        if age <= ttl:
+            assert a.observation(u)[1].pose == original.pose
+        else:
+            assert a.observation(u)[1] is None and not row[14:17].any()
+
+
+def test_shared_contact_is_delayed_quantized_and_never_a_fire_solution():
+    a, sender, target, _, _ = firing_lane(realism='league')
+    receiver = a.game.units['red_3']
+    c = a.conditions
+    a.gimbal = dict.fromkeys(a.gimbal, None)
+    a.gimbal[sender.name] = (0., 0.)
+    assert a.observation(receiver)[1] is None
+    assert c.share_period_ticks == HZ//10
+    original = c.memory[sender.name][target.name]
+    target.pose = (2., 1., 0.)
+    for t in range(1, 4):
+        a.game.tick = t
+        c.advance(a.game)
+        contact = a.observation(receiver)[1]
+        assert a.view(receiver) is None
+        if t == 1:
+            assert contact is None and not c.shared_enemies[receiver.name]
+            assert all(track.stamp == 0 for _, _, track in c.share_queue[receiver.name])
+    assert contact.stamp == 0 and 0 < contact.confidence < 1
+    assert contact.pose == tuple(round(v*2)/2 for v in original.pose[:2])
+    assert not hasattr(contact, 'hp') and not hasattr(contact, 'ammo')
+
+
+def test_camera_occlusion_and_ideal_compatibility(monkeypatch):
+    from rmul.team_policy import inputs
+    a, u, target, _, _ = firing_lane()
+    a.gimbal[u.name] = (math.pi, 0.)
+    assert a.view(u)[0] is target
+    assert inputs(a, 'red')[0][2, 14] == 1
+    a, u, _, _, _ = firing_lane(realism='league')
+    monkeypatch.setattr('rmul.arena.clear', lambda start, end: False)
+    assert a.view(u) is None and a.observation(u)[1] is None
+
+
+def test_sparse_localization_and_dropped_team_packets():
+    a, u, target, _, _ = firing_lane(realism='league')
+    c = a.conditions
+    c.cfg = dict(c.cfg, packet_loss=1.)
+    receiver = a.game.units['red_3']
+    a.gimbal = dict.fromkeys(a.gimbal, None)
+    a.gimbal[u.name] = (0., 0.)
+    pose, contact = a.observation(u)
+    assert contact and target.name in c.memory[u.name]
+    u.pose = (-.7, 1., .1)
+    for tick in range(1, 6):
+        a.game.tick = tick
+        c.advance(a.game)
+        assert a.observation(receiver)[1] is None
+        assert not c.share_queue[receiver.name]
+        assert (a.observation(u)[0] == pose) == (tick == 1)
+
+
+def test_folding_cad_both_lanes_and_interlocks():
+    from rmul import folding
+    from rmul.arena import Arena
+    from rmul.rules_2027 import mirror
+    a = Arena(all_sentry=True, match_speed=True, race=True, realism='league')
+    assert a.conditions.share_period_ticks == 0
+    for u in a.game.units.values():
+        assert not u.wheel_legged
+        u.pose = mirror((-2.5, 4.46+folding.PROFILE['lane_body_center_y_m'], 0.), u.team)
+        assert a.lower(u)
+        a.update_posture(u, {})
+        assert not u.posture_ready and a.shoot(u, None) == 'posture'
+        for _ in range(64):
+            a.update_posture(u, None)
+        assert u.posture_ready and a.shoot(u, None) == 'posture'
+        assert folding.height(u) == pytest.approx(.24446922)
+        assert folding.clearance(u.pose, folding.height(u)) == pytest.approx(.00503078)
+        u.roll_rad = .02
+        assert folding.clearance(u.pose, folding.height(u)) < 0
+
+
+def test_folding_tunnel_round_and_no_fire_under_roof():
+    from rmul.arena import Arena
+    from rmul.folding import STAND
+    from rmul.rules_2027 import mirror
+    a = Arena(all_sentry=True, match_speed=True, race=True, realism='league')
+    under = set()
+    for _ in range(380):
+        a.step()
+        for key in ('red_7','blue_7'):
+            u = a.game.units[key]
+            if u.roof_clearance_m is not None:
+                under.add(key)
+                assert u.roof_clearance_m > 0 and not u.shots
+    assert under == {'red_7','blue_7'}
+    for key in under:
+        u = a.game.units[key]
+        assert mirror(u.pose, u.team)[0] > -1. and u.fold_rad == pytest.approx(STAND)
+
+
+def test_folding_ball_drag_and_convergence():
+    from rmul.folding import advance
+    def flight(steps):
+        p, v = (0., 0., 1.), (25., 0., 0.)
+        for _ in range(steps):
+            p, v = advance(p, v, .2/steps)
+        return p, v
+    p, v = flight(20)
+    assert 0 < p[0] < 5 and 0 < v[0] < 25 and p[2] < 1
+    assert p == pytest.approx(flight(200)[0], abs=.0001)
+
+
+def test_six_articulated_world(tmp_path):
+    import xml.etree.ElementTree as ET
+    from sim_rmul_gazebo import world, inspect_world
+    units = League(all_sentry=True).units
+    world(tmp_path, dict.fromkeys(units, 'B'), units)
+    inspect_world(tmp_path)
+    scene = ET.parse(tmp_path/'arena.sdf')
+    for n in units:
+        model = scene.find(f"world/model[@name='{n}']")
+        assert model.find("joint[@name='pitch1_drive_joint']") is not None
+        assert model.find("joint[@name='left_leg_joint']") is None
+        assert model.find(".//sensor[@type='imu']") is not None
+        assert all(link.findtext('gravity') == 'true' for link in model.findall('link'))
+        assert f'/{n}/cad_pitch1_drive_joint' in (tmp_path/'bridge.yaml').read_text()
