@@ -2,6 +2,8 @@
 
 # BIT RoboMaster Sentry Navigation
 
+**[English overview & reproducible demo](README.en.md) · [贡献指南 / Contributing](CONTRIBUTING.md)**
+
 ### 面向 RoboMaster 哨兵的 ROS 2 感知 · 规划 · 控制 · 决策系统
 
 [![ROS 2](https://img.shields.io/badge/ROS%202-Humble-22314E?logo=ros)](https://docs.ros.org/en/humble/)
@@ -22,6 +24,21 @@
 > 本仓库是北京理工大学追梦战队 2026 赛季哨兵导航工程。配置包含特定车辆的 IP、外参、地图原点和比赛参数，不能未经标定直接用于另一台机器人。首次上车前请完整阅读[实车接入与远程调试操作手册](REAL_ROBOT_DEPLOYMENT.md)和[上车前关键配置](#上车前关键配置)。
 
 仿真分支入口见 [RMUL 比赛模拟与强化学习说明](architecture/20261227_simulation.md)，包含旧命令、模块路径和测试方法。
+
+## 无需实车的快速体验
+
+首次了解本项目，可以先运行一秒钟的 3v3 规则仿真，再打开本地回放。此路径不需要 ROS、Gazebo、GPU 或机器人。请从本仓库的 `main` 分支根目录运行，使用 Python 3.10 和独立虚拟环境。
+
+```bash
+python3 -m venv /tmp/ds-nav-venv
+source /tmp/ds-nav-venv/bin/activate
+unset PYTHONPATH
+python -m pip install -r requirements-headless.txt
+python -B -m pytest -q tests/test_package_layout.py
+python -B scripts/sim_rmul_3v3.py --duration 1 --seed 27 --output /tmp/ds-nav-demo
+```
+
+用浏览器打开 `/tmp/ds-nav-demo/replay.html`。同目录的 `frames.jsonl` 记录每帧状态，`match_report.json` 汇总比赛结果。该示例用于确认程序入口和回放链路工作正常，不验证六套独立导航栈或实车性能。详见[仿真与训练边界](README.en.md#what-the-demo-checks)。
 
 ## 🏠 项目简介
 
