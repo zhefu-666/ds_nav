@@ -2,7 +2,7 @@
 
 **ROS 2 navigation, match simulation and policy experiments for RoboMaster sentries**
 
-[中文](README.md) · [Navigation guide (Chinese)](NAVIGATION_GUIDE.zh-CN.md) · [Changes](CHANGELOG.md) · [Attribution](UPSTREAM.md) · [Contributing](CONTRIBUTING.md)
+[中文](README.md) · [Archived README and navigation guide (Chinese)](docs/legacy/README.md) · [Changes](CHANGELOG.md) · [Attribution](UPSTREAM.md) · [Contributing](CONTRIBUTING.md)
 
 This repository is a downstream adaptation of [BIT RoboMaster Sentry Navigation](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72) by the Beijing Institute of Technology RoboMaster team. The upstream project supplied the navigation baseline. DS-Nav extends the workspace with simulation integration, a separate navigation executor, wheel-legged robot profiles, match replay and policy training tools. This distribution is maintained separately and does not imply endorsement by the upstream team.
 

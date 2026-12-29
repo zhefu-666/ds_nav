@@ -3,11 +3,11 @@
 
 **面向 RoboMaster 哨兵的 ROS 2 导航、比赛仿真与策略实验**
 
-[English](README.en.md) · [技术手册](NAVIGATION_GUIDE.zh-CN.md) · [变更记录](CHANGELOG.md) · [上游与引用](UPSTREAM.md) · [参与贡献](CONTRIBUTING.md)
+[English](README.en.md) · [旧版 README 与技术手册](docs/legacy/README.md) · [变更记录](CHANGELOG.md) · [上游与引用](UPSTREAM.md) · [参与贡献](CONTRIBUTING.md)
 
 DS-Nav 从北京理工大学追梦战队导航组的 [BIT RoboMaster Sentry Navigation](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72) 衍生而来。在原有导航工程的基础上，本仓库扩展了仿真接入、独立导航执行器、轮腿配置、3v3 规则环境和策略训练工具。这里的代码、说明和实验结果由衍生仓库维护，不代表上游团队发布或认可本版本。
 
-如果你想看一次比赛如何被记录和回放，可直接运行下方的 CPU 示例。如果你要研究点云如何转换成底盘指令，请从[导航技术手册](NAVIGATION_GUIDE.zh-CN.md)开始。两条路径的验证范围不同。
+如果你想看一次比赛如何被记录和回放，可直接运行下方的 CPU 示例。如果你要研究点云如何转换成底盘指令，请从[导航技术手册](docs/legacy/README.md)开始。两条路径的验证范围不同。
 
 ![DS-Nav 固定种子 3v3 规则仿真回放初始画面，红蓝双方各三个角色](media/rmul-replay.png)
 
@@ -22,7 +22,7 @@ DS-Nav 从北京理工大学追梦战队导航组的 [BIT RoboMaster Sentry Navi
 | 调整轮腿模型 | [模型与配置说明](src/simulation_integration/wheel_legged_description/README.md) | 模型参数需针对实物重新核对 |
 | 复现比赛和检查规则 | [场地与角色](rmul/arena.py) · [规则](rmul/rules_2027.py) · [回放](rmul/rmul_replay.html) | 规则层复现用于排查状态和事件 |
 | 研究决策与训练 | [团队环境](learning/team_env.py) · [PPO](learning/ppo.py) · [训练说明](architecture/20261227_simulation.md) | 单独评估策略，训练收益不能直接推断实车表现 |
-| 部署到不同车辆 | [实车接入手册](REAL_ROBOT_DEPLOYMENT.md) · [配置和诊断](NAVIGATION_GUIDE.zh-CN.md) | 先核对外参、坐标系、网络、速度限制与急停条件 |
+| 部署到不同车辆 | [实车接入手册](REAL_ROBOT_DEPLOYMENT.md) · [配置和诊断](docs/legacy/README.md) | 先核对外参、坐标系、网络、速度限制与急停条件 |
 
 ## 无需实车的快速体验
 

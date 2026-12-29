@@ -1,8 +1,10 @@
-# DS-Nav 技术手册 · 继承的导航基线与本仓库适配
+# 历史 README · BIT RoboMaster Sentry Navigation
+
+[查看迁移前的完整原文](https://github.com/zhefu-666/ds_nav/blob/69785f24866a17c67c1d1c470c139ee86e60fedb/README.md) · [当前 DS-Nav 首页](../../README.md)
 
 > 本文由 DS-Nav 维护者从原首页整理，基于北京理工大学追梦战队导航组的 [BIT RoboMaster Sentry Navigation](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72)。保留原技术说明、硬件背景、局限、署名和参考文献，调整了项目入口、章节与联系信息。下文中的“本项目”和“当前实车基线”沿用原工程语境。历史性能记录不构成 DS-Nav 对其他平台的验证结果。
 
-[回到 DS-Nav](README.md) · [来源与许可](UPSTREAM.md) · [实车接入](REAL_ROBOT_DEPLOYMENT.md)
+[回到 DS-Nav](../../README.md) · [来源与许可](../../UPSTREAM.md) · [实车接入](../../REAL_ROBOT_DEPLOYMENT.md)
 
 > **安全提示**　IP、传感器外参、车体尺寸、地图原点和比赛参数均与具体设备相关。首次使用请先检查“上车前关键配置”，再按实车接入手册分阶段验证。
 
@@ -182,14 +184,14 @@ ds_nav/
 
 更深入的模块文档：
 
-- [MincoPlanner](src/navigation/minco_planner/README.md)
-- [MincoMpcController](src/navigation/minco_controller/README.md)
-- [Communication](src/navigation/communication/README.md)
-- [bt_manager](src/decision/bt_manager/README.md)
-- [Point-LIO](src/perception/Point-LIO/README.md)
-- [ROGMap / Projection / ESDF](src/perception/rog_map/README.md)
-- [Livox ROS Driver 2](src/perception/livox_ros_driver2/README.md)
-- [CloudLab 点云与地图编辑器](src/utils/pcd_trans/README.md)
+- [MincoPlanner](../../src/navigation/minco_planner/README.md)
+- [MincoMpcController](../../src/navigation/minco_controller/README.md)
+- [Communication](../../src/navigation/communication/README.md)
+- [bt_manager](../../src/decision/bt_manager/README.md)
+- [Point-LIO](../../src/perception/Point-LIO/README.md)
+- [ROGMap / Projection / ESDF](../../src/perception/rog_map/README.md)
+- [Livox ROS Driver 2](../../src/perception/livox_ros_driver2/README.md)
+- [CloudLab 点云与地图编辑器](../../src/utils/pcd_trans/README.md)
 
 <a id="installation"></a>
 
@@ -464,9 +466,9 @@ scan_z_max_abs ≈ h_max - h_lidar
 
 ### 仿真统一入口（与实车分开）
 
-清理后的目录说明与既定目标差距见 [项目状态](docs/PROJECT_STATUS.md)。历史实验和报告已移出工作空间，归档位置与清单见该文档。
+清理后的目录说明与既定目标差距见 [项目状态](../../docs/PROJECT_STATUS.md)。历史实验和报告已移出工作空间，归档位置与清单见该文档。
 
-完整的仿真进度、启动/调试命令、参数来源、代码结构及验收边界见 [仿真 README](docs/simulation_integration/README.md)（2026-11-09核对）。
+完整的仿真进度、启动/调试命令、参数来源、代码结构及验收边界见 [仿真 README](../../docs/simulation_integration/README.md)（2026-11-09核对）。
 
 ```bash
 ./scripts/huananhu_sim.bash --headless --check-install
@@ -482,7 +484,7 @@ Shell 与 `ros2 launch huananhu_sim_bringup simulation.launch.py` 共享
 
 只检查定位时使用 `--no-navigation`；只检查物理和传感器时使用 `--no-localization`。
 隧道机械夹具继续使用 `--scene tunnel_spec_250 --physics-test`，诊断模式默认关闭导航。
-显式任务入口 `scripts/sim_tunnel_mission.py` 已串联普通导航、已知隧道局部段、洞外移出、GICP重定位及导航恢复。最新 `yaw_margin_v2` 的9项主场景与2项冷启动复验均为限定范围PASS，包含东西两侧各五次穿行、取消及Point-LIO退出停车。验收显式使用轮PID `wheel_proportional_gain:=1.0 wheel_integral_gain:=0.2` 和RTF0.15；普通默认PID仍为0.30/1.0，不能用专项结果证明普通默认也通过隧道。该入口没有拦截默认 `/navigate_to_pose`，不支持未知隧道发现。证据和未闭环的历史问题见 [仿真 README](docs/simulation_integration/README.md)。
+显式任务入口 `scripts/sim_tunnel_mission.py` 已串联普通导航、已知隧道局部段、洞外移出、GICP重定位及导航恢复。最新 `yaw_margin_v2` 的9项主场景与2项冷启动复验均为限定范围PASS，包含东西两侧各五次穿行、取消及Point-LIO退出停车。验收显式使用轮PID `wheel_proportional_gain:=1.0 wheel_integral_gain:=0.2` 和RTF0.15；普通默认PID仍为0.30/1.0，不能用专项结果证明普通默认也通过隧道。该入口没有拦截默认 `/navigate_to_pose`，不支持未知隧道发现。证据和未闭环的历史问题见 [仿真 README](../../docs/simulation_integration/README.md)。
 直接使用 ROS launch 时，定位和夹具诊断也默认不启动导航；显式要求不兼容的组合会报错。
 `--sampling snapshot`、`--render-engine ogre2` 保留为诊断选项，不代表已验证的默认配置。
 
@@ -518,13 +520,12 @@ IGN_IP=127.0.0.1 GZ_IP=127.0.0.1 ROS_LOCALHOST_ONLY=1 ./scripts/huananhu_sim.bas
 ```
 
 配套任务/记录终端也须设置 `ROS_LOCALHOST_ONLY=1` 及相同 `ROS_DOMAIN_ID`；该方式用于本机测试。
-P1 的修改、失败证据和验证范围见 [P1 导航闭环记录](/home/liu/ds_nav_archive/20261110_cleanup/docs/ai_refactor_records/20261101_p1_navigation_closure.md)
-及 [P1 后续修复记录](/home/liu/ds_nav_archive/20261110_cleanup/docs/ai_refactor_records/20261101_p1_followup.md)。
+P1 导航闭环和后续修复记录仅存于原工作区的本地归档，未随仓库公开。
 
 
 ### 实车接入操作手册
 
-完整步骤见仓库根目录 **[REAL_ROBOT_DEPLOYMENT.md：实车接入与远程调试操作手册](REAL_ROBOT_DEPLOYMENT.md)**。
+完整步骤见仓库根目录 **[REAL_ROBOT_DEPLOYMENT.md：实车接入与远程调试操作手册](../../REAL_ROBOT_DEPLOYMENT.md)**。
 
 包括新机依赖与实车构建、雷达设备IP和驱动IP分别如何修改、主IMU话题覆盖、PTP与外参、建图保存、GICP与地图切换、逐段topic/TF检查、远程RViz、底盘接入和避障验收。纯SSH入口为 `scripts/real_robot.bash`；详细步骤统一以该手册为准。
 
@@ -586,10 +587,10 @@ STM32 → 0x6D（21 字节） → basic_nav_serial（校验 CRC）
 
 | 层 | 代码 | 当前职责 |
 |---|---|---|
-| 实车入口 | [scripts/real_robot.bash](scripts/real_robot.bash) | 启动定位、点云过滤和 Nav2；设置 `NAV_SERIAL=rmul_v1` 时再启动串口。 |
-| 串口协议 | [RMUL 串口文档](src/navigation/communication/RMUL_SERIAL_INTERFACE.md) · [通信实现](src/navigation/communication/src/basic_nav_serial.cpp) | 发送速度和升降目标，接收比赛及升降状态。固定零航向联调时角速度为零。 |
-| ROS 状态 | [RmulStatus.msg](src/ros_interfaces/msg/RmulStatus.msg) | 用 `/sentry/rmul_status` 携带一帧完整状态，包括阶段、血量、底盘供电、控制区、RFID、双方控制度和升降位置。 |
-| 决策输入 | [ros_interface.cpp](src/decision/bt_manager/src/ros_interface.cpp) · [main.cpp](src/decision/bt_manager/src/main.cpp) | 在 `rmul_status_only:=true` 时更新黑板的 `rmul_status_snapshot`，整包与单调接收时刻一起写入，收到第一帧前接收时刻为零。该模式只运行状态订阅。 |
+| 实车入口 | [scripts/real_robot.bash](../../scripts/real_robot.bash) | 启动定位、点云过滤和 Nav2；设置 `NAV_SERIAL=rmul_v1` 时再启动串口。 |
+| 串口协议 | [RMUL 串口文档](../../src/navigation/communication/RMUL_SERIAL_INTERFACE.md) · [通信实现](../../src/navigation/communication/src/basic_nav_serial.cpp) | 发送速度和升降目标，接收比赛及升降状态。固定零航向联调时角速度为零。 |
+| ROS 状态 | [RmulStatus.msg](../../src/ros_interfaces/msg/RmulStatus.msg) | 用 `/sentry/rmul_status` 携带一帧完整状态，包括阶段、血量、底盘供电、控制区、RFID、双方控制度和升降位置。 |
+| 决策输入 | [ros_interface.cpp](../../src/decision/bt_manager/src/ros_interface.cpp) · [main.cpp](../../src/decision/bt_manager/src/main.cpp) | 在 `rmul_status_only:=true` 时更新黑板的 `rmul_status_snapshot`，整包与单调接收时刻一起写入，收到第一帧前接收时刻为零。该模式只运行状态订阅。 |
 
 当前可用 `ros2 topic info -v /sentry/rmul_status` 检查订阅者，用 `ros2 topic echo /sentry/rmul_status` 核对实际回传。下一步是由 RMUL 行为树消费状态快照并处理失效、阶段切换和升降反馈；完整的过洞动作仍需要航向对齐来源。当前决策订阅模式只缓存输入，比赛行为树和决策命令输出待接入。
 
@@ -867,7 +868,7 @@ ros2 topic hz /cmd_vel_mpc
 
 这是会控制真实竞赛机器人的软件。修改速度、加速度、TF、外参、QoS、控制频率或恢复策略后，请依次完成静态检查、离线回放、架空轮测试、低速空场测试，再进入对抗环境。
 
-提交 issue 或修改前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [AGENTS.md](AGENTS.md)。不要在未验证的情况下改变比赛参数、topic、frame、blackboard key 或行为树优先级。
+提交 issue 或修改前请阅读 [CONTRIBUTING.md](../../CONTRIBUTING.md) 和 [AGENTS.md](../../AGENTS.md)。不要在未验证的情况下改变比赛参数、topic、frame、blackboard key 或行为树优先级。
 
 ## 🙏 致谢与参考
 
@@ -889,7 +890,7 @@ ros2 topic hz /cmd_vel_mpc
 
 ## 📄 License 与学术诚信
 
-仓库根目录采用 [Apache License 2.0](LICENSE)。在遵守该许可证的前提下，允许使用、修改和分发本项目；第三方代码、内嵌库和派生模块可能采用各自许可证，使用前必须逐项核对对应目录和上游许可。
+仓库根目录采用 [Apache License 2.0](../../LICENSE)。在遵守该许可证的前提下，允许使用、修改和分发本项目；第三方代码、内嵌库和派生模块可能采用各自许可证，使用前必须逐项核对对应目录和上游许可。
 
 > [!IMPORTANT]
 > **禁止抄袭、冒充原创或删除归属信息。** 任何课程作业、技术报告、论文、比赛材料、奖项申报或衍生项目若使用本仓库内容，应清晰标注本项目与相关上游来源，并遵守各自许可证。Apache-2.0 允许合规的商业及其他用途，因此本声明不额外限制许可证已经授予的权利；它强调的是法定署名义务、来源透明和学术诚信。

@@ -9,7 +9,7 @@ DS-Nav is a downstream adaptation of **BIT RoboMaster Sentry Navigation**, credi
 - 原工程署名为北京理工大学追梦战队导航组，原文联系人为喻衡。参见[上游 README](https://github.com/Walker152/navi_minco_bit/blob/8288b7520ecb635bb27f16b0d49e3cf304f37a72/README.md)和[贡献历史](https://github.com/Walker152/navi_minco_bit/commits/8288b7520ecb635bb27f16b0d49e3cf304f37a72/)。原团队名称用于说明来源，不表示其维护或认可 DS-Nav。
 - 已核对共同提交 `8288b7520ecb635bb27f16b0d49e3cf304f37a72`，上游当时的 `master` 与本仓库历史中的该提交完全相同。根目录 [LICENSE](LICENSE) 与该快照相同。该快照根目录未发现独立 NOTICE。
 - [从基线到本次文档整理前的差异](https://github.com/zhefu-666/ds_nav/compare/8288b7520ecb635bb27f16b0d49e3cf304f37a72...8e603abf529e875bb10b90fba5c3e56eef71f0ea)包含新增代码、文档、资源与历史文件调整。它只说明文件变化，不是原创性或著作权证明。
-- 原 README 中对哈尔滨工业大学（威海）[刘谨博](https://github.com/LiuJinbo1027)及中国科学技术大学[《2025 赛季哨兵技术报告》](https://bbs.robomaster.com/article/803727?source=1)的致谢和架构参考，保留在[导航手册](NAVIGATION_GUIDE.zh-CN.md)中。
+- 原 README 中对哈尔滨工业大学（威海）[刘谨博](https://github.com/LiuJinbo1027)及中国科学技术大学[《2025 赛季哨兵技术报告》](https://bbs.robomaster.com/article/803727?source=1)的致谢和架构参考，保留在[导航手册](docs/legacy/README.md)中。
 - [仿真子模块](.gitmodules)另指向 [Walker152/nav-simulation](https://github.com/Walker152/nav-simulation/tree/be40e3dbf0c493db17e5d6f019697c2399546fa0)。发布包含该模块的镜像前请独立检查其条款。
 
 ## 学术引用 / Research citations
