@@ -10,6 +10,7 @@ Motion distortion, moving occlusion and yaw1 installation still need acceptance.
 """
 
 import copy
+import signal
 import time
 from collections import deque
 from cad_self_filter import CadSelfFilter, MeasuredJointHistory
@@ -18,6 +19,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import PointCloud2, JointState
 from sensor_msgs_py import point_cloud2 as pc2
 
@@ -57,6 +59,7 @@ class LidarToLivox(Node):
         self.declare_parameter("self_filter_resource_dir", "")
         self.declare_parameter("self_filter_tolerance", .001)
         self.declare_parameter("self_filter_geometry", "visual_surface")
+        self.declare_parameter("self_filter_backend", "cpu")
         self.declare_parameter("self_filter_joint_topic", "/joint_states")
         self.declare_parameter("self_filter_max_joint_gap", .1)
         self.self_filter = None
@@ -64,10 +67,12 @@ class LidarToLivox(Node):
         self.self_counts = dict(batches=0, removed=0, dropped=0, history_errors=0)
         self.last_self_log = 0.0
         if self.get_parameter("self_filter").value:
+            backend = self.get_parameter("self_filter_backend").value
             self.self_filter = CadSelfFilter(
                 self.get_parameter("self_filter_resource_dir").value,
                 float(self.get_parameter("self_filter_tolerance").value),
-                self.get_parameter("self_filter_geometry").value)
+                self.get_parameter("self_filter_geometry").value, backend=backend)
+            self.get_logger().info(f'CAD self-filter backend: {backend}')
             self.joint_history = MeasuredJointHistory(self.self_filter.required,
                 float(self.get_parameter("self_filter_max_joint_gap").value))
             self.create_subscription(JointState,
@@ -279,10 +284,19 @@ class LidarToLivox(Node):
 
 
 def main():
-    rclpy.init()
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = LidarToLivox()
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
     try:
-        rclpy.spin(node)
+        while rclpy.ok() and not stopping:
+            rclpy.spin_once(node, timeout_sec=.1)
     except KeyboardInterrupt:
         pass
     finally:

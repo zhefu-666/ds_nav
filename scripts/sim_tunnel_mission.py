@@ -74,7 +74,17 @@ def fit_portal_wall(points, seed_y, outer_wall_y, seed_x):
             # visible across the tunnel span. Base floor is .08m; >.26m
             # relative height excludes that panel and the low roof returns.
             high_boundary=(x>-5.)&(points[:,2]>.26)
-            visible &= full_height|high_boundary
+            # At the outer staging pose the height-only returns can be
+            # sparse. An independent low beam may support the same boundary
+            # when it agrees with a high beam in both horizontal coordinates.
+            high_points = points[visible & high_boundary, :2]
+            low_indices = np.flatnonzero(visible & ~full_height & ~high_boundary & (x>-5.))
+            paired = np.zeros(len(points), dtype=bool)
+            if len(high_points) and len(low_indices):
+                delta = np.abs(points[low_indices, None, :2] - high_points[None, :, :])
+                paired[low_indices] = np.any((delta[:, :, 0] < .020) &
+                                            (delta[:, :, 1] < .006), axis=1)
+            visible &= full_height|high_boundary|paired
         try:
             slope,intercept,count=fit_wall(points[visible,:2])
         except ValueError:
@@ -189,8 +199,8 @@ def transfer(tunnel,target,out,stopping):
     try:
         # This is a wall-time execution cap, not a motion/acceptance tolerance.
         # Slow headless simulation must still finish the unchanged measured
-        # 10mm alignment and .75 simulated-second rest window. Match passage's
-        # bounded 600s cap; stale sensors and cancellation still stop immediately.
+        # 10mm alignment and .75 simulated-second rest window. Stale sensors
+        # and cancellation still stop immediately during the transfer.
         while not stopping() and time.monotonic()-begin<600:
             rclpy.spin_once(node,timeout_sec=.01)
             if node.contacts:raise ValueError('body_contact_stop')
@@ -386,14 +396,64 @@ def relocalize(departure,out,stopping):
     return report['completed']
 
 
+def verify_algorithm_handover(out, stopping):
+    from nav_msgs.msg import Odometry
+    from rclpy.qos import qos_profile_sensor_data
+    from sim_nav_trial import AlgorithmTrial
+    from tf2_ros import Buffer, TransformListener
+
+    observer = AlgorithmTrial()
+    buffer = Buffer()
+    listener = TransformListener(buffer, observer)
+    measurement = None
+
+    def update(msg):
+        nonlocal measurement
+        measurement = msg
+
+    observer.create_subscription(Odometry, '/sim/base_odom', update, qos_profile_sensor_data)
+    report = {'completed': False, 'static_prior': True, 'failure': None}
+    try:
+        deadline = time.monotonic() + 20.
+        while not stopping() and time.monotonic() < deadline:
+            rclpy.spin_once(observer, timeout_sec=.05)
+            if (measurement is None or not observer.healthy() or not observer.active()
+                    or observer.control != 'disabled' or time.monotonic() - observer.control_at > .5):
+                continue
+            publishers = observer.get_publishers_info_by_topic('/map')
+            if [item.node_name for item in publishers] != ['ds_sim_navigation']:
+                continue
+            stamp = rclpy.time.Time.from_msg(measurement.header.stamp)
+            if not 0 < stamp.nanoseconds <= observer.get_clock().now().nanoseconds:
+                continue
+            try:
+                buffer.lookup_transform('map', 'camera_init', stamp)
+            except TransformException:
+                continue
+            report.update(completed=True, tf_measurement_ns=stamp.nanoseconds,
+                          disabled_confirmed=True)
+            break
+        if not report['completed']:
+            report['failure'] = 'algorithm_handover_map_or_localization_unavailable'
+    finally:
+        observer.destroy_node()
+        out.write_text(json.dumps(report, indent=2))
+    return report['completed']
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--goal',nargs=3,type=float,required=True)
     parser.add_argument('--passes',type=int,default=1,help='odd 1..9 tunnel traversals for repeatability verification')
+    parser.add_argument('--algorithm-static', action='store_true')
     parser.add_argument('--tunnel',choices=['auto','west','east'],default='auto')
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--cancel-after',type=float,help='wall seconds after mission start, for safety regression')
     args=parser.parse_args()
+    if args.algorithm_static:
+        import os
+        if os.environ.get('ROS_DOMAIN_ID') not in ('218', '219', '220', '221') or os.environ.get('ROS_LOCALHOST_ONLY') != '1':
+            parser.error('the algorithm backend requires an isolated simulator domain')
     if args.passes not in [1,3,5,7,9]:parser.error('passes must be odd 1..9 to finish on the goal side')
     if args.out.exists():parser.error('output directory already exists')
     if not np.isfinite(args.goal).all() or (args.cancel_after is not None and (not math.isfinite(args.cancel_after) or args.cancel_after<=0)):parser.error('finite goal and positive cancel-after required')
@@ -422,7 +482,10 @@ def main():
             stage=json.loads((args.out/'passage.json').read_text())
             if stage.get('completed') is not True or stage.get('disabled_confirmed') is not True:
                 raise ValueError('passage_stop_not_confirmed')
-    def nav(label,goal):run(label,['scripts/sim_nav_trial.py','--goal',*map(str,goal),'--goal-timeout','300','--out',str(args.out/(label+'.json'))])
+    if args.algorithm_static:
+        result['backend'] = 'algorithm_static'
+    def nav(label,goal):run(label,['scripts/sim_nav_trial.py','--goal',*map(str,goal),'--goal-timeout','300','--out',str(args.out/(label+'.json')),
+        *(['--algorithm-static'] if args.algorithm_static else [])])
     try:
         # Bootstrap with the standard trial observer, without publishing a mode.
         from sim_nav_trial import Trial
@@ -463,19 +526,27 @@ def main():
             except (ValueError,TransformException):continue
         observer.destroy_node()
         if start is None:raise ValueError('mission_audited_map_or_start_pose_not_ready')
-        selected=route(start,args.goal,args.tunnel);result['route']=selected;result['start']=start
+        selected=route(start,args.goal,args.tunnel)
+        if selected and args.algorithm_static:
+            # One 5 cm grid cell of additional separation for the ordinary
+            # approach and re-entry. Surveyed manual entrance/exit stay fixed.
+            side = math.copysign(1., selected['departure'][0] - selected['approach'][0])
+            selected['approach'][0] -= .05 * side
+            selected['departure'][0] += .05 * side
+        result['route']=selected;result['start']=start
         if selected:
             nav('approach',selected['approach'])
             for label,target in [('entrance',selected['entrance'])]:
                 if not transfer(selected['tunnel'],target,args.out/(label+'.json'),stopping):raise ValueError(label+'_failed')
                 result['stages'].append({'stage':label,'completed':True})
-            run('passage',['scripts/sim_tunnel_passage.py','--tunnel',selected['tunnel'],'--passes',str(args.passes),'--speed','.12','--out',str(args.out/'passage.json')])
+            run('passage',['scripts/sim_tunnel_passage.py','--tunnel',selected['tunnel'],'--passes',str(args.passes),'--speed','.04','--out',str(args.out/'passage.json')])
             if not transfer(selected['tunnel'],selected['departure'],args.out/'departure.json',stopping):raise ValueError('departure_failed')
             result['stages'].append({'stage':'departure','completed':True})
             departure=json.loads((args.out/'departure.json').read_text())
             if not relocalize(departure,args.out/'relocalization.json',stopping):raise ValueError('global_relocalization_failed')
             result['stages'].append({'stage':'relocalization','completed':True})
-            if not refresh_navigation_after_relocalization(args.out/'navigation_refresh.json',stopping):
+            refresh = verify_algorithm_handover if args.algorithm_static else refresh_navigation_after_relocalization
+            if not refresh(args.out/'navigation_refresh.json',stopping):
                 raise ValueError('navigation_refresh_failed')
             result['stages'].append({'stage':'navigation_refresh','completed':True})
         nav('goal',args.goal)

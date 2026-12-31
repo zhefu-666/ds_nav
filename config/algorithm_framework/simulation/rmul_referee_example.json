@@ -1,0 +1,13 @@
+[
+  {"game":1, "tick":600, "kind":"timeout", "target":"red"},
+  {"game":1, "tick":100, "kind":"modules", "target":"blue_1", "value":["main"]},
+  {"game":1, "tick":150, "kind":"modules", "target":"blue_1", "value":[]},
+  {"game":1, "tick":200, "kind":"modules", "target":"red_3", "value":["armor0","capacitor","speed"]},
+  {"game":1, "tick":240, "kind":"modules", "target":"red_3", "value":[]},
+  {"game":1, "tick":300, "kind":"watts", "target":"red_1", "value":160},
+  {"game":1, "tick":340, "kind":"watts", "target":"red_1", "value":null},
+  {"game":1, "tick":460, "kind":"yellow", "target":"blue_7"},
+  {"game":1, "tick":620, "kind":"yellow", "target":"blue_7"},
+  {"game":1, "tick":800, "kind":"both"},
+  {"game":1, "tick":1200, "kind":"collision", "target":"blue_3", "value":1}
+]

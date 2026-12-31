@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "reasons": [],
+  "latest": {
+    "valid": true,
+    "gicp": "localized",
+    "localization_status": "lio_fresh",
+    "control_status": "disabled"
+  },
+  "bundle_manifest": "/home/liu/ds_nav/artifacts/simulation_20261128_resume/mapping_32_native_current/saved_map/manifest.json",
+  "bundle_files": {
+    "pcd": {
+      "path": "/home/liu/ds_nav/artifacts/simulation_20261128_resume/mapping_32_native_current/saved_map/map.pcd",
+      "sha256": "6a132144029507f17601963fd914817e2c6f02e64f5991ee0f5f098dfe1400fa",
+      "seen_in_launch": true
+    },
+    "yaml": {
+      "path": "/home/liu/ds_nav/artifacts/simulation_20261128_resume/mapping_32_native_current/saved_map/map.yaml",
+      "sha256": "4eb682d47bcf03dfebcb6db2a44caa55c3a5dcb43186fdf06f1f16707148f733",
+      "seen_in_launch": true
+    },
+    "image": {
+      "path": "/home/liu/ds_nav/artifacts/simulation_20261128_resume/mapping_32_native_current/saved_map/map.pgm",
+      "sha256": "b9c113bc78a3edddcc90e6213a6bf9387647ce9c4b3e6b8425e70b6c7910726e",
+      "seen_in_launch": true
+    }
+  },
+  "counts": {
+    "gicp": 1500,
+    "control_status": 750,
+    "livox": 57,
+    "lio": 228,
+    "joints": 5408,
+    "imu": 1081,
+    "lidar_odom": 703,
+    "base": 703,
+    "localization_status": 712,
+    "valid": 712,
+    "truth_diagnostic": 259,
+    "raw_cloud": 216
+  }
+}

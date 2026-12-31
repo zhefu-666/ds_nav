@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双哨兵 · 3V3 赛场回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#ebf0fa;background:#0d141f;font:15px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1160px,96vw);margin:20px auto}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+h1{font-size:19px;margin:0;font-weight:600}small,.dim{color:#9aacbf;font-size:13px}small{letter-spacing:1.5px}
+header{padding:8px 0 20px}.board{display:grid;grid-template-columns:1fr 200px 1fr;align-items:center;background:#182231;padding:12px 20px;border-radius:12px}
+#clock{text-align:center;font:bold 32px monospace}.red{color:#ff8375}.blue{color:#60b6ff}.blue{text-align:right}
+b{font-size:24px}progress{display:block;width:100%;height:8px;margin:8px 0;border:none;background:#273546;accent-color:currentColor}
+progress::-webkit-progress-bar{background:#273546}progress::-webkit-progress-value{background:currentColor}.blue progress{direction:rtl}
+section{display:grid;grid-template-columns:2.35fr 1fr;gap:14px;margin:14px 0}
+canvas{display:block;width:100%;border-radius:10px}aside{display:flex;flex-direction:column;gap:10px}
+article,footer{background:#182231;border-radius:10px;padding:13px 16px}article{flex:1}
+.unit{display:grid;grid-template-columns:1.95fr 1fr 1fr 1fr 1.2fr;align-items:center;margin:9px 0;gap:8px;text-align:right}
+.unit span:first-child{text-align:left}.unit progress{margin:4px 0;height:4px}.event{font-size:14px;margin:7px 0}
+.fire{margin:-5px 0 8px;font-size:12px;color:#a9bfd3;gap:5px}.fire strong{color:#ffd88b}
+button,select{border:1px solid #425774;border-radius:6px;background:#24354a;color:white;padding:7px 12px;font:inherit;cursor:pointer}
+button{background:#acf0c4;color:#11251c;font-weight:600;min-width:74px}input{flex:1;min-width:65px;accent-color:#acf0c4}
+#status{color:#acf0c4;font-size:13px;text-align:center}#note{margin:10px 2px;line-height:1.75}
+@media(max-width:860px){section{display:block}aside{display:grid;grid-template-columns:1fr 1fr;margin-top:10px}article:last-child{grid-column:1/-1}.board{grid-template-columns:1fr 100px 1fr}.row{flex-wrap:wrap;gap:4px}.unit{font-size:13px}article{padding:10px}}
+@media(max-width:550px){aside{display:flex}.board{padding:10px;grid-template-columns:1fr 88px 1fr}header{flex-wrap:wrap}#clock{font-size:22px}b{font-size:18px}footer{gap:6px;padding:8px}button,select{padding:6px}small{font-size:11px}}
+</style>
+<main>
+<header><h1>RMUL 2027　/　双哨兵 3V3</h1><select id="perspective" aria-label="地图观测视角"><option value="">裁判地图</option></select><small id="mode"></small></header>
+<div class="board"><div class="red" id="red"></div><div><div id="clock"></div><div id="status"></div></div><div class="blue" id="blue"></div></div>
+<section><canvas width="1440" height="960" id="map" aria-label="红蓝六车位置、控制区及补给区"></canvas><aside>
+<article id="r"></article><article id="b"></article><article><div class="dim">最近事件</div><div id="events"></div></article>
+</aside></section>
+<footer><button id="play">播放</button><button id="stage">赛前</button><span id="elapsed"></span><input type="range" min="0" step=".05" value="0" id="seek" aria-label="回放时间"><select id="speed" aria-label="播放速度"><option>0.5</option><option selected>1</option><option>2</option><option>4</option><option>8</option></select>倍速</footer>
+<div class="dim" id="note">1 号全向哨兵与 3 号步兵使用华南虎底盘，7 号使用轮腿底盘。琥珀色方框标识接管车辆。观测地图每秒更新，菱形为该车观测到的对手。计分板和右栏始终显示裁判记录。</div>
+</main>
+<script type="application/json" id="data">__MATCH__</script>
+<script>
+const $=id=>document.getElementById(id), {frames,backend,zones,supply,bench,pregame=[],readyFrame,terrain=[]}=JSON.parse($('data').textContent)
+const c=$('map').getContext('2d'), colors={red:'#ff8375',blue:'#60b6ff'}, team={red:'红方',blue:'蓝方',draw:'平局'}, areas={R:'红高地',B:'蓝高地',mid:'中央'}
+const initial=frames[0], ready=readyFrame||JSON.parse(JSON.stringify(initial))
+ready.time=0;ready.events=[];ready.traces=[];ready.winner=null;ready.reason=null
+for(const u of Object.values(ready.robots)){u.intent='ready';u.control_source='';u.launcher='idle';u.devices=null;u.hp=u.max_hp;u.ammo=u.role==='sentry'?750:0;u.heat=0;u.shots=u.hits=u.damage=0;u.yellow=0;u.offline=u.ejected=u.blind=u.chassis_locked=false}
+ready.control={red:600,blue:600};ready.gold={red:0,blue:0}
+const end=frames.at(-1).time, clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':'), label=n=>team[n.split('_')[0]]+n.at(-1)+'号'
+$('mode').textContent=(backend==='fortress'?'GAZEBO FORTRESS':'无头运动学')+'　·　STL　12 m × 8 m'
+const seen=frames.find(f=>f.observed)?.observed||{}
+const perspective=$('perspective')
+for(const k of ['red','blue',...Object.keys(seen)]){
+ if(Object.keys(seen).some(n=>n.startsWith(k)))perspective.add(new Option((team[k]||label(k))+'观测地图', k))
+}
+perspective.hidden=perspective.options.length===1
+const X=x=>720+x*120,Y=y=>600-y*120
+function rect([x,y,w,h],fill,line){c.fillStyle=fill;c.fillRect(X(x-w/2),Y(y+h/2),120*w,120*h);if(line){c.strokeStyle=line;c.lineWidth=3;c.strokeRect(X(x-w/2),Y(y+h/2),120*w,120*h)}}
+function text(t,x,y,color='#c3d1df',size=23){c.font='bold '+size+'px system-ui';c.fillStyle=color;c.textAlign='center';c.fillText(t,x,y)}
+function line(p,q,col,width){c.beginPath();c.moveTo(X(p[0]),Y(p[1]));c.lineTo(X(q[0]),Y(q[1]));c.strokeStyle=col;c.lineWidth=width;c.stroke()}
+const terrainLayer=document.createElement('canvas')
+terrainLayer.width=1440;terrainLayer.height=960
+const map=terrainLayer.getContext('2d')
+for(const [z,x1,y1,x2,y2,x3,y3] of terrain){
+ if(z<.1)continue
+ map.fillStyle=z>.4?'#8995a4':z>.31?'#556a80':'#374759'
+ map.beginPath();map.moveTo(X(x1),Y(y1));map.lineTo(X(x2),Y(y2));map.lineTo(X(x3),Y(y3));map.closePath();map.fill()
+ map.strokeStyle=map.fillStyle;map.lineWidth=.8;map.stroke()
+}
+function draw(f,i){
+ const prep=pos<0?pregame[Math.floor(pos+pregame.length)]:null
+ if(prep){f=ready;i=-1}
+ const filter=prep?'':perspective.value
+ let k=i
+ while(k>0&&!frames[k].observed)k--
+ const observed=frames[k]?.observed||{}
+ rect([0,1,12,8],'#192635')
+ for(let x=-6;x<=6;x++)line([x,-3],[x,5],'#263444',1)
+ for(let y=-3;y<=5;y++)line([-6,y],[6,y],'#263444',1)
+ c.drawImage(terrainLayer,0,0)
+ for(let side of ['red','blue']){
+   let s=side==='red'?1:-1, col=colors[side]
+   rect(supply[side],col+'24',col+'88')
+   text(team[side]+'补给',X(-4.75*s),Y(1+3*s),col)
+   rect([-2.5*s,1+3.46*s,2,.8],'#101a2855','#586b80')
+   text('隧道',X(-2.5*s),Y(1+3.46*s)+42,'#b1c2d3',18)
+ }
+ for(let [k,z] of Object.entries(zones)){
+   let [x,y,w,h]=z, col=(!filter&&colors[f.owner[k]])||'#96d6bc'
+   rect(z,col+'27',col)
+   text(areas[k],X(x),Y(y)+h*60-12,col,22)
+   if(!filter)for(let s of ['red','blue'])for(let j=0;j<f.progress[k][s];j++)
+     rect([x-.4+j*.2,y+h/2-(s==='red'?.085:.185),.16,.065],colors[s])
+ }
+ for(const [name,u] of Object.entries(f.robots)){
+   if(filter){
+     if(!name.startsWith(filter)||!observed[name])continue
+     const {pose:[x,y],enemy}=observed[name], col=colors[name.split('_')[0]]
+     c.fillStyle=col;c.fillRect(X(x)-21,Y(y)-21,42,42);text(name.at(-1),X(x),Y(y)+10,'#0b1524',29)
+     if(enemy){line([x,y],enemy,col+'70',3);text('◆',X(enemy[0]),Y(enemy[1])+10,'#ffd88b',38)}
+     continue
+   }
+   const [x,y,a]=u.pose, col=colors[name.split('_')[0]]
+   if(['script','human'].includes(u.control_source)){c.strokeStyle='#ffce69';c.lineWidth=5;c.strokeRect(X(x)-40,Y(y)-45,80,85)}
+   for(let j=i;j>0&&frames[j].time>f.time-4;j--)line(frames[j-1].robots[name].pose,frames[j].robots[name].pose,col+'77',4)
+   c.save();c.translate(X(x),Y(y));c.rotate(-a);c.fillStyle=u.hp?col:'#758399';c.fillRect(-23,-24,46,48)
+   c.fillStyle='#0d141f'
+   if(u.model==='wheel_legged_v1'){c.fillRect(-18,-27,36,5);c.fillRect(-18,22,36,5)}
+   else for(const dx of [-23,12])for(const dy of [-27,21])c.fillRect(dx,dy,11,6)
+   if(u.yaw!=null){c.translate(11,0);c.rotate(-u.yaw);c.fillStyle=u.hp?'white':'#758399';c.fillRect(0,-3,31,6)}
+   c.restore()
+   text(name.at(-1),X(x),Y(y)+10,'#0b1524',29)
+   if(u.weak||!u.hp||u.offline)text(u.ejected?'罚下':u.offline?'离线':u.hp?'虚弱':Math.ceil(u.revive_s)+'s',X(x)+(x>0?-52:52),Y(y)+10,'#ffe59c',20)
+   c.fillStyle='#0b1524';c.fillRect(X(x)-32,Y(y)-40,64,7);c.fillStyle=col;c.fillRect(X(x)-32,Y(y)-40,64*u.hp/u.max_hp,7)
+ }
+ const log=[]
+ if(prep){
+   log.push('<div class="event">赛前模拟时钟 · 机器人保持静止</div>')
+   log.push('<div class="event">'+({1:'准备阶段 · 选型与设备就绪',2:'系统自检 · 全员满血',3:'五秒倒计时 · 禁止操控'}[prep.phase])+'</div>')
+   if(prep.pause)log.push('<div class="event">'+(team[prep.pause]||'官方')+'技术暂停</div>')
+ }
+ for(let j=i;j>=0&&(log.length<4||frames[j].time>f.time-.25);j--){
+   if(!filter&&frames[j].time>f.time-.10)for(const [id,a,b] of frames[j].traces||[]){
+     line(a,b,j===i?'#ffe187':'#ffe18755',3)
+     if(j===i){c.beginPath();c.arc(X(b[0]),Y(b[1]),5,0,2*Math.PI);c.fillStyle='#fff3b8';c.fill()}
+   }
+   for(const [kind,a,b,n] of frames[j].events){
+     if(kind==='impact')continue
+     if(!filter&&kind==='hit'&&frames[j].time>f.time-.25){
+       const [x,y]=frames[j].robots[b].pose
+       c.beginPath();c.arc(X(x),Y(y),38,0,2*Math.PI);c.lineWidth=4;c.strokeStyle='#ffce69';c.stroke()
+     }
+     if(log.length===4)continue
+     const msg=kind==='warning'?team[a]+' '+['','双方黄牌','黄牌','红牌','判负'][b]+(n?' · '+n+' 号':''):kind==='modules'?label(a)+' '+(b.length?'模块离线 '+b.join(' '):'模块恢复'):kind==='control'?areas[a]+(b?' 由'+team[b]+'控制':' 恢复中立'):kind==='hit'?label(a)+' → '+label(b)+'　−'+n:kind==='comeback'?team[a]+' 追赶奖励':label(a)+' '+({shot:'发射 '+b+' mm',buy:'兑换 '+b+' 发',death:'战亡',revive:'复活',tunnel:'隧道增益',watts:'功率表切换',coupled:'固连状态变化',power_cut:'功率超限断电',hurt:'模块扣血事件',offline_loss:'主控离线扣血',collision:'撞击'}[kind]||kind)
+     log.push('<div class="event"><span class="dim">'+clock(frames[j].time)+'</span>　'+msg+'</div>')
+   }
+ }
+ $('events').innerHTML=log.join('')
+ for(let s of ['red','blue']){
+   $(s).innerHTML='<div class="row"><b>'+team[s]+'　'+f.control[s]+'</b><span class="dim">金币 '+f.gold[s]+'</span></div><progress max="600" value="'+f.control[s]+'"></progress>'
+   let list='<div class="unit dim"><span>'+team[s]+'</span><span>血量</span><span>余弹</span><span>伤害</span><span>动作</span></div>'
+   for(let n of [1,3,7]){
+     const u=f.robots[s+'_'+n]
+     const action={ready:'待命',up:'上行',down:'下行',left:'向左',right:'向右',cw:'右转',ccw:'左转',handoff:'交还',stop:'刹停',engage:'推进',flank:'侧翼',hold:'驻守',retreat_heal:'回补',tunnel_cross:'穿越',patrol:'巡逻'}[u.intent]||'—'
+     list+='<div class="unit"><span style="color:'+colors[s]+'">'+n+' '+({1:'全向哨兵',3:'步兵',7:'轮腿哨兵'}[n])+'</span><span>'+u.hp+'<progress max="'+u.max_hp+'" value="'+u.hp+'" style="color:'+colors[s]+'"></progress></span><span>'+u.ammo+'</span><span>'+u.damage+'</span><span>'+(u.ejected?'罚下':u.offline?'离线':!u.hp?'战亡':u.chassis_locked?'断电':action)+'</span></div>'
+     const source={rules:'自主',robot_ppo:'独立 PPO',ppo:'PPO',route:'路线',legacy:'旧策略',script:'回放接管',human:'人工'}[u.control_source]||''
+     const d=u.devices
+     const faults=d?[!d.link&&'断联',!d.drive&&'底盘',!d.feed&&'供弹',!d.camera&&'丢帧'].filter(Boolean).join(' '):''
+     const state={fault:'供弹异常',idle:'待机',disabled:'禁发',feedback:'反馈异常',no_target:'搜索',tracking:'对准中',heat:'散热',cooldown:'发射间隔',blocked:'遮挡',fired:'发射'}[u.launcher]||''
+     list+='<div class="row fire"><span style="color:#acf0c4">'+source+'</span><span>中/发 '+u.hits+'/'+u.shots+'</span><span>热 '+Math.ceil(u.heat)+'</span><strong>'+(faults||state)+'</strong></div>'
+     let alerts=[u.yellow?'黄牌 × '+u.yellow:'',u.blind?'图传遮挡':'',...(u.missing||[])].filter(Boolean).join(' · ')
+     if(!prep&&u.cards&&u.active.some(k=>!u.cards.includes(k)))alerts+=(alerts?' · ':'')+'脱卡宽限'
+     if(alerts)list+='<div style="color:#ffd88b;font-size:12px">'+alerts+'</div>'
+     if(n===7 && !prep && u.speed!=null)list+='<div class="row dim"><span>轮腿实测</span><span>'+u.speed.toFixed(2)+' m/s　'+(100*u.height).toFixed(1)+' cm</span></div>'
+   }
+   $(s[0]).innerHTML=list
+ }
+ if(prep){
+   $('clock').textContent=clock(prep.remaining)
+   $('elapsed').textContent='−'+clock(Math.ceil(-pos))
+   $('status').textContent=prep.pause?'技术暂停':['','准备阶段','裁判系统自检','禁止操控'][prep.phase]
+   return
+ }
+ $('elapsed').textContent=clock(f.time)
+ $('clock').textContent=clock(Math.ceil(300-f.time))
+ $('status').textContent=f.reason==='void'?'本局作废':f.winner?team[f.winner]+(f.winner==='draw'?'':'获胜'):f.time===end?'片段结束':'控制度'
+}
+let playing=false, last=0, pos=0, timer=0
+$('seek').min=-pregame.length
+$('seek').max=end
+$('stage').hidden=!pregame.length
+$('stage').onclick=()=>seek(pos<0?0:-pregame.length)
+function seek(t){pos=Math.max(-pregame.length,Math.min(t,end));$('stage').textContent=pos<0?'开赛':'赛前';$('seek').value=pos;let i=0;while(i+1<frames.length&&frames[i+1].time<=pos)i++;draw(frames[i],i)}
+function toggle(){cancelAnimationFrame(timer);playing=!playing;$('play').textContent=playing?'暂停':'播放';if(playing){if(pos>=end)seek(0);last=performance.now();timer=requestAnimationFrame(tick)}}
+function tick(now){if(!playing)return;seek(pos+(now-last)/1000*Number($('speed').value));last=now;if(pos>=end)toggle();else timer=requestAnimationFrame(tick)}
+perspective.onchange=()=>seek(pos)
+$('play').onclick=toggle
+$('seek').oninput=e=>seek(Number(e.target.value))
+seek(Number(new URLSearchParams(location.search).get('t'))||0)
+</script>
+</html>

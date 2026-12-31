@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1020" viewBox="0 0 1500 1020"><rect width="1500" height="1020" fill="#f1f5f9"/><g font-family="Noto Sans CJK SC, sans-serif">
+<text x="36" y="56" font-size="36" font-weight="700" fill="#172e46">ds_nav   /   从实车导航到强化学习</text>
+<text x="1010" y="52" font-size="18" font-weight="400" fill="#172e46">simulation   ·   00b16de0 + 工作区   ·   2026-12-27</text>
+<rect x="36" y="90" width="464" height="66" rx="13" fill="#18578b"/>
+<text x="56" y="133" font-size="25" font-weight="700" fill="white">01   实车导航   /   ROS 2</text>
+<rect x="36" y="172" width="464" height="121" rx="13" fill="white"/>
+<text x="55" y="204" font-size="21" font-weight="700" fill="#18578b">启动与任务</text>
+<text x="55" y="240" font-size="20" font-weight="400" fill="#172e46">start.bash  ·  bt_manager</text>
+<text x="55" y="272" font-size="19" font-weight="400" fill="#42566c">裁判与底盘通信  ·  communication</text>
+<text x="256" y="313" font-size="19" font-weight="400" fill="#18578b">│</text>
+<rect x="36" y="315" width="464" height="121" rx="13" fill="white"/>
+<text x="55" y="347" font-size="21" font-weight="700" fill="#18578b">雷达、里程计与重定位</text>
+<text x="55" y="383" font-size="20" font-weight="400" fill="#172e46">livox_ros_driver2  →  point_lio</text>
+<text x="55" y="415" font-size="19" font-weight="400" fill="#42566c">icp_relocalization  ·  GICP</text>
+<text x="256" y="456" font-size="19" font-weight="400" fill="#18578b">│</text>
+<rect x="36" y="458" width="464" height="121" rx="13" fill="white"/>
+<text x="55" y="490" font-size="21" font-weight="700" fill="#18578b">导航配置与地图</text>
+<text x="55" y="526" font-size="20" font-weight="400" fill="#172e46">navi2  ·  sentry1.yaml</text>
+<text x="55" y="558" font-size="19" font-weight="400" fill="#42566c">Nav2 Costmap  /  rog_map</text>
+<text x="256" y="599" font-size="19" font-weight="400" fill="#18578b">│</text>
+<rect x="36" y="601" width="464" height="121" rx="13" fill="white"/>
+<text x="55" y="633" font-size="21" font-weight="700" fill="#18578b">路径搜索和轨迹优化</text>
+<text x="55" y="669" font-size="20" font-weight="400" fill="#172e46">minco_planner  ·  MincoPlanner</text>
+<text x="55" y="701" font-size="19" font-weight="400" fill="#42566c">接收导航目标与地图信息</text>
+<text x="256" y="742" font-size="19" font-weight="400" fill="#18578b">│</text>
+<rect x="36" y="744" width="464" height="121" rx="13" fill="white"/>
+<text x="55" y="776" font-size="21" font-weight="700" fill="#18578b">轨迹跟踪</text>
+<text x="55" y="812" font-size="20" font-weight="400" fill="#172e46">minco_controller</text>
+<text x="55" y="844" font-size="19" font-weight="400" fill="#42566c">MincoMpcController  →  速度指令</text>
+<rect x="518" y="90" width="464" height="66" rx="13" fill="#08766e"/>
+<text x="538" y="133" font-size="25" font-weight="700" fill="white">02   导航仿真   /   算法测试</text>
+<rect x="518" y="172" width="464" height="121" rx="13" fill="white"/>
+<text x="537" y="204" font-size="21" font-weight="700" fill="#08766e">试验调度</text>
+<text x="537" y="240" font-size="20" font-weight="400" fill="#172e46">scripts/sim_algorithm_run.py</text>
+<text x="537" y="272" font-size="19" font-weight="400" fill="#42566c">sim_algorithm_trial.py  ·  测试矩阵</text>
+<text x="738" y="313" font-size="19" font-weight="400" fill="#08766e">│</text>
+<rect x="518" y="315" width="464" height="121" rx="13" fill="white"/>
+<text x="537" y="347" font-size="21" font-weight="700" fill="#08766e">仿真环境</text>
+<text x="537" y="383" font-size="20" font-weight="400" fill="#172e46">huananhu_sim_bringup</text>
+<text x="537" y="415" font-size="19" font-weight="400" fill="#42566c">huananhu_sim_resources  ·  场景</text>
+<text x="738" y="456" font-size="19" font-weight="400" fill="#08766e">│</text>
+<rect x="518" y="458" width="464" height="121" rx="13" fill="white"/>
+<text x="537" y="490" font-size="21" font-weight="700" fill="#08766e">仿真插件与桥接</text>
+<text x="537" y="526" font-size="20" font-weight="400" fill="#172e46">huananhu_sim_plugins</text>
+<text x="537" y="558" font-size="19" font-weight="400" fill="#42566c">huananhu_sim_bridge  ·  命令门与轮腿</text>
+<text x="738" y="599" font-size="19" font-weight="400" fill="#08766e">│</text>
+<rect x="518" y="601" width="464" height="121" rx="13" fill="white"/>
+<text x="537" y="633" font-size="21" font-weight="700" fill="#08766e">独立算法执行器  /  源码目录</text>
+<text x="537" y="669" font-size="20" font-weight="400" fill="#172e46">ds_navigation_executor</text>
+<text x="537" y="701" font-size="19" font-weight="400" fill="#42566c">executor.py  ·  plugins.py</text>
+<text x="738" y="742" font-size="19" font-weight="400" fill="#08766e">│</text>
+<rect x="518" y="744" width="464" height="121" rx="13" fill="white"/>
+<text x="537" y="776" font-size="21" font-weight="700" fill="#08766e">地图、搜索与测试输出</text>
+<text x="537" y="812" font-size="20" font-weight="400" fill="#172e46">map_host.cpp  ·  search_plugins.py</text>
+<text x="537" y="844" font-size="19" font-weight="400" fill="#42566c">试验报告写入 artifacts/ 相关目录</text>
+<rect x="1000" y="90" width="464" height="66" rx="13" fill="#7543a0"/>
+<text x="1020" y="133" font-size="25" font-weight="700" fill="white">03   RMUL   /   战术强化学习</text>
+<rect x="1000" y="172" width="464" height="121" rx="13" fill="white"/>
+<text x="1019" y="204" font-size="21" font-weight="700" fill="#7543a0">训练入口  /  Python 脚本</text>
+<text x="1019" y="240" font-size="20" font-weight="400" fill="#172e46">learning/ppo.py  ·  PyTorch CPU</text>
+<text x="1019" y="272" font-size="19" font-weight="400" fill="#42566c">train()  或  train_teams()</text>
+<text x="1220" y="313" font-size="19" font-weight="400" fill="#7543a0">↓</text>
+<rect x="1000" y="315" width="464" height="121" rx="13" fill="white"/>
+<text x="1019" y="347" font-size="21" font-weight="700" fill="#7543a0">训练环境  ↔  PPO 采样更新</text>
+<text x="1019" y="383" font-size="20" font-weight="400" fill="#172e46">1v1   learning/duel_env.py  ·  RmulRlEnv</text>
+<text x="1019" y="415" font-size="19" font-weight="400" fill="#42566c">3v3   learning/team_env.py  ·  TeamEnv</text>
+<text x="1220" y="456" font-size="19" font-weight="400" fill="#7543a0">↓</text>
+<rect x="1000" y="458" width="464" height="121" rx="13" fill="white"/>
+<text x="1019" y="490" font-size="21" font-weight="700" fill="#7543a0">模型导出</text>
+<text x="1019" y="526" font-size="20" font-weight="400" fill="#172e46">actor_*.json  ·  policy.json</text>
+<text x="1019" y="558" font-size="19" font-weight="400" fill="#42566c">训练配置与逐轮记录  ·  --output</text>
+<text x="1220" y="599" font-size="19" font-weight="400" fill="#7543a0">↓</text>
+<rect x="1000" y="601" width="464" height="121" rx="13" fill="white"/>
+<text x="1019" y="633" font-size="21" font-weight="700" fill="#7543a0">按需加载策略</text>
+<text x="1019" y="669" font-size="20" font-weight="400" fill="#172e46">1v1   learning/decision_interface.py</text>
+<text x="1019" y="701" font-size="19" font-weight="400" fill="#42566c">3v3   rmul/team_policy.py  ·  TeamPolicy</text>
+<text x="1220" y="742" font-size="19" font-weight="400" fill="#7543a0">↓</text>
+<rect x="1000" y="744" width="464" height="121" rx="13" fill="white"/>
+<text x="1019" y="776" font-size="21" font-weight="700" fill="#7543a0">对战推理与评估</text>
+<text x="1019" y="812" font-size="20" font-weight="400" fill="#172e46">1v1   rmul/duel_gazebo.py</text>
+<text x="1019" y="844" font-size="19" font-weight="400" fill="#42566c">3v3   rmul/arena.py  ·  Arena</text>
+<rect x="36" y="890" width="1428" height="103" rx="13" fill="#142c45"/>
+<text x="57" y="930" font-size="20" font-weight="500" fill="white">三列分别展示功能层次，左、中列不代表 ROS 话题连接。右列的策略由对战脚本加载，未发现实车行为树自动加载 PPO。</text>
+<text x="57" y="968" font-size="18" font-weight="400" fill="#bed6ed">公共接口  ros_interfaces     ·     辅助工具  pcd2pgm / pcd2ele / pcd2esdf     ·     其他感知包  msg_convert / dbscan_cluster / dual_lidar_calibration</text>
+</g></svg>

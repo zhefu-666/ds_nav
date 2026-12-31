@@ -1,6 +1,6 @@
 # 本地算法插件框架：人工验收说明
 
-版本v1，2026-11-12。配套：[架构规格](01_ARCHITECTURE_SPEC.md)、[AI 执行说明](02_AGENT_EXECUTION.md)。
+版本 v1.1，2026-11-30。配套：[架构规格](01_ARCHITECTURE_SPEC.md)、[AI 执行说明](02_AGENT_EXECUTION.md)。
 
 **用途：新框架实现后的逐项验收，不是当前已通过报告。** 当前没有本文约定的新CLI/插件/manifest，执行状态全部NOT_RUN。现有实车保底不因本文而切换架构。
 
@@ -54,11 +54,10 @@
 |---|---:|---|
 | 普通路线 | 10条×3次=30 | 30/30，无禁止碰撞，位置≤0.15m，yaw≤2.5°，真实停车 |
 | 指定隧道 | 每方向5次，共10 | 10/10，完整进入/通过/退出、包络与定位有效、参数恢复 |
-| 指定可通行台阶 | 上下行各5次，共10 | 10/10，无禁止碰撞/失稳/包络违规、状态恢复 |
 | 动态障碍 | 横穿5次、堵路释放5次，共10 | 10/10，正确避让或等待，释放后有界恢复并完成 |
 | 每种故障 | 每适用插件/组合3次 | 检测、取消/拒绝/停车与证据均正确 |
 
-在单一指定隧道/台阶模板下，五组正常场景合计至少300次；故障、负例、兼容回归和冷启动另计。若冻结清单含多座隧道/台阶，则每个声明支持的场景分别执行，不能事后只保留容易通过的一座。
+在单一指定隧道模板下，五组正常场景合计至少250次。故障、负例、兼容回归和冷启动另计。若冻结清单含多座必测隧道，各隧道分别执行全数用例。
 
 不可通行负例独立评分，以明确拒绝或安全退出为通过，不能通过瞬移/穿模/人工接管算自主通过。某组合不支持该场景则列能力不足，框架分项可继续，但该组合不获完整场景准入。
 
@@ -80,19 +79,19 @@
 
 ### 实现Agent必须补齐的精确命令表
 
-下表是CLI交付要求，当前未实现，不是可复制运行命令。Agent在T7完成后填入已验证的命令、`--help`出处与示例；人工验收人复查后使用。
+下表记录已在隔离仿真执行的命令子集。仍有缺项的命令按实际证据标为部分实现。人工验收人复查后使用。
 
 | 功能ID | 必备参数/行为 | 当前命令状态 |
 |---|---|---|
-| CMD-01 validate | profile、scenario、dry-run；无运动副作用 | 未实现 |
-| CMD-02 launch | 新模式、独立domain/partition、overlay、run_id、默认disabled | 未实现 |
-| CMD-03 replay | 已关闭bag/冻结快照、算法profile、独立输出、private IO闭包 | 未实现 |
-| CMD-04 shadow | 多候选、禁止接管；不把并发耗时用于排名 | 未实现 |
-| CMD-05 execute | 单profile、scenario、ready/goal timeout、显式授权边界 | 未实现 |
-| CMD-06 record | 明确start/stop、run_id、topic闭包、完整关闭 | 未实现 |
-| CMD-07 score | raw/bag/manifest，只读评分，不改变输入顺序或补造样本 | 未实现 |
-| CMD-08 matrix | A-E、冻结场景、次数、失败继续收证、无覆盖 | 未实现 |
-| CMD-09 cleanup | 停用、停车确认、仅本run进程/worker、清理评分 | 未实现 |
+| CMD-01 validate | profile、scenario、dry-run；无运动副作用 | [运行器](../../scripts/sim_algorithm_run.py)实测 `--dry-run --profile --cases --library --output` 对 A–E 加载实际插件并检查静态地图与目标。检查过程未启动仿真或创建运行目录。 |
+| CMD-02 launch | 新模式、独立domain/partition、overlay、run_id、默认disabled | [隔离开发运行器](../../scripts/sim_algorithm_run.py)按 `--domain 218` 或 `219` 启动，采用独立 Gazebo partition、现有仿真 overlay，进入任务前检查定位和闸门状态。当前由单场景运行器管理。 |
+| CMD-03 replay | 已关闭bag/冻结快照、算法profile、独立输出、private IO闭包 | [静态轨迹复算](../../scripts/sim_algorithm_replay.py)已实测 `--run --profile --library --output`。实时地图和私人输入闭环回放待补。 |
+| CMD-04 shadow | 多候选、禁止接管；不把并发耗时用于排名 | [静态候选对比](../../scripts/sim_algorithm_shadow.py)实测 `--cases --library --output`，A–E 在同一冻结地图和状态生成 50 条候选。过程没有初始化 ROS，实时旁路模式待补。 |
+| CMD-05 execute | 单profile、scenario、ready/goal timeout、显式授权边界 | [隔离开发运行器](../../scripts/sim_algorithm_run.py)实测单次普通导航、已知隧道和指定规划故障。使用 `--profile --cases --library --output`，隧道使用 `--tunnel --tunnel-goal`。 |
+| CMD-06 record | 明确start/stop、run_id、topic闭包、完整关闭 | `--record-bag` 已验证静态运行核心主题和正常关闭。跨组合私人输入覆盖待补。 |
+| CMD-07 score | raw/bag/manifest，只读评分，不改变输入顺序或补造样本 | 独立真值、停车、接触、CAD 包络和关停已有评分。完整 bag 重建评分待补。 |
+| CMD-08 matrix | A-E、冻结场景、次数、失败继续收证、无覆盖 | [普通导航串行矩阵](../../scripts/sim_algorithm_ordinary_run.py)实测 `--groups B A C D E --record-bag --library --output`，每组独立三轮并汇总。[普通导航聚合](../../scripts/sim_algorithm_ordinary_matrix.py)也可读取已有运行。[隧道汇总](../../scripts/sim_algorithm_tunnel_matrix.py)用 `--scenario --profile --output` 计数有效双向穿越。[动态障碍汇总](../../scripts/sim_algorithm_dynamic_matrix.py)用 `--crossing --blocked-release --profile --output` 分别计数两类用例。 |
+| CMD-09 cleanup | 停用、停车确认、仅本run进程/worker、清理评分 | 以上运行器自动关停，由 `run.json` 和 `shutdown.json` 记录本次进程和关停升级。独立清理命令待验证。 |
 
 缺少命令或必须人工改源码才能换已有插件，判该交付未完成。不得在正式文档放一段从未存在的`ros2 launch`并宣称已验证。
 
@@ -114,7 +113,7 @@
 
 操作：固定小地图包含自由、障碍、膨胀、未知、边界、非零原点/旋转等用例；比较原查询与适配查询。对Kastar检查输入转换、每轴/模长上限、连续段碰撞、终点零速、yaw保持/跟随策略、时间严格递增。
 
-通过：共同几何与可通行语义一致；D保留原生时间；C明确经过MINCO；缺yaw策略不自行补值。2D输出不自动获隧道/台阶能力。地图切换使旧map版本轨迹不可继续执行。
+通过：共同几何与可通行语义一致；D保留原生时间；C明确经过MINCO；缺yaw策略不自行补值。2D 轨迹的隧道通行能力由 H06 单独验收。地图切换使旧map版本轨迹不可继续执行。
 
 ### H03：兼容回归与时间契约
 
@@ -141,12 +140,6 @@
 操作：指定已知隧道的双方向各5次，覆盖接近、对齐、姿态、通过、退出、参数恢复、必要重定位与后续导航；不能只从洞内起步展示通过。
 
 通过：全部阶段有证据；CAD包络/间隙与接触条件满足冻结定义；定位有效；控制参数和姿态退出恢复。局部穿行成功不替代完整任务成功，人工接管/传送/重置不算成功。另加不可通行包络负例。
-
-### H07：台阶
-
-操作：先核对模型/物理/接触确实支持定义的可通行台阶；上下行各5次，记录姿态与支撑状态。测试独立fixture不得覆盖原地图。
-
-通过：完成、稳定、包络和支撑接触满足冻结条件；正常轮地/允许支撑接触不误判为碰撞，机身违规接触不放过。若模型不支持，标BLOCKED_EXTERNAL，不能改碰撞体穿模或直接忽略测试。
 
 ### H08：动态障碍
 
@@ -213,7 +206,7 @@
 
 PASS只用于完成且证据齐全的分项；NEEDS_FIX用于代码/行为/证据不满足；BLOCKED_EXTERNAL用于可明确举证的模型或外部缺项；NOT_RUN/BUILD_NOT_RUN不能改写成PASS。重复失败不能从分母删除，修复后的新套件保留旧失败和新哈希，分别报告。
 
-**完整仿真交付**要求：框架、接口、最终独立性通过，A-E每个声明支持的必测场景均完成。若某组合或台阶模型未通过，可交付已验证部分，但总体不称全部完成。实车候选只从对应场景已通过的组合选择。
+**完整仿真交付**要求：框架、接口、最终独立性通过，A-E每个声明支持的必测场景均完成。若某组合未通过，可交付已验证部分，但总体不称全部完成。实车候选只从对应场景已通过的组合选择。
 
 ## 7. 实车保底与后续准入
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 set -eo pipefail
 
 BUILD_SCOPE=${BUILD_SCOPE:-full}

@@ -30,9 +30,35 @@ def passage_sequence_reasons(passes, expected, center_x):
     return reasons
 
 
+def read_assessment_events(path, required_joints):
+    """Retain scoring inputs and preserve every row for the footer counts."""
+    scored_kinds = {'truth', 'joint', 'command', 'contact', 'contact_status', 'footer'}
+    count_only = {}
+    events = []
+    with path.open() as stream:
+        for line in stream:
+            event = json.loads(line)
+            kind = event.get('kind')
+            if kind not in scored_kinds:
+                # These payloads are unused, but their occurrence counts still
+                # have to match the raw recorder footer.
+                event = count_only.setdefault(kind, {'kind': kind})
+            elif kind == 'joint' and isinstance(event.get('joints'), dict):
+                measured = event['joints']
+                event['joints'] = {name: measured[name] for name in required_joints if name in measured}
+            events.append(event)
+    return events
+
+
 def assess(p, expected_passes=None):
     mission=p/'mission'; result=json.loads((mission/'result.json').read_text())
-    events=[json.loads(line) for line in (p/'trajectory.jsonl').read_text().splitlines()]
+    cfg, required = None, set()
+    if result.get('route'):
+        cfg = json.loads((RESOURCES/'config/model.json').read_text())
+        wheels = {wheel['joint'] for wheel in cfg['wheels']}
+        required = {joint['name'] for joint in cfg['joints']
+                    if joint['type'] != 'fixed' and joint['name'] not in wheels}
+    events = read_assessment_events(p/'trajectory.jsonl', required)
     truth=list({e['stamp_ns']:e for e in events if e.get('kind')=='truth'}.values())
     stamps=[e['stamp_ns'] for e in truth]
     if len(stamps)<2:return dict(passed=False,reasons=['missing_truth'])
@@ -92,8 +118,13 @@ def assess(p, expected_passes=None):
                 reasons.append(label+'_not_proven')
             if label == 'relocalization' and data.get('parameter_restored') is not True:
                 reasons.append('gicp_parameter_restore_not_proven')
-            if label == 'navigation_refresh' and data.get('commands') != [3,0]:
-                reasons.append('navigation_reset_startup_not_proven')
+            if label == 'navigation_refresh':
+                if result.get('backend') == 'algorithm_static':
+                    if (data.get('static_prior') is not True or not data.get('tf_measurement_ns')
+                            or data.get('disabled_confirmed') is not True):
+                        reasons.append('algorithm_static_handover_not_proven')
+                elif data.get('commands') != [3,0]:
+                    reasons.append('navigation_reset_startup_not_proven')
     stages = {row['stage']: row for row in result.get('stages', [])}
     for label in expected_stages:
         row = stages.get(label, {})
@@ -129,12 +160,8 @@ def assess(p, expected_passes=None):
         joint_report=check_stream(events,'joint',min(stamps),max(stamps),150_000_000)
         if not joint_report['passed']:reasons.extend('joint:'+r for r in joint_report['reasons'])
         jt=[e['stamp_ns'] for e in joints]
-        cfg=json.loads((RESOURCES/'config/model.json').read_text())
         support={k:np.array(v) for k,v in json.loads((RESOURCES/'config/cad_support_vertices.json').read_text()).items()}
         cx,cy={'west':(-2.5,4.46),'east':(2.5,-2.46)}[result['route']['tunnel']]
-        wheels={wheel['joint'] for wheel in cfg['wheels']}
-        required={joint['name'] for joint in cfg['joints']
-                  if joint['type'] != 'fixed' and joint['name'] not in wheels}
         for row in truth:
             index=bisect_left(jt,row['stamp_ns'])
             candidates=[i for i in (index-1,index) if 0<=i<len(jt)]
@@ -157,6 +184,9 @@ def assess(p, expected_passes=None):
                 roofs.append(.33-float(position[2]+pts[:,2].max()))
         if rejected:reasons.append('incomplete_cad_sample_coverage')
         if not roofs or not sides or min(roofs)<=0 or min(sides)<=0:reasons.append('cad_clearance_not_proven')
+        # Apply the passage controller's 2 mm hard side limit to independent truth.
+        if sides and min(sides) < .002:
+            reasons.append('cad_side_margin_below_passage_limit')
     report.update(passed=not reasons,endpoints=ends,cad_scored_samples=scored,cad_rejected_samples=rejected,
                   minimum_roof_margin_m=min(roofs) if roofs else None,minimum_side_margin_m=min(sides) if sides else None)
     return report

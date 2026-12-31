@@ -1,0 +1,12 @@
+schema_version: 1
+name: huananhu_omni
+# Simulation limits from navigation_sim.yaml and sim_command_gate.py.
+holonomic: true
+max_vx: 0.30
+max_vy: 0.30
+max_omega: 0.50
+max_ax: 0.30
+footprint: [[-0.298, -0.298], [0.393, -0.298], [0.393, 0.456], [-0.298, 0.456]]
+envelope:
+  radius_m: 0.61
+  folded_height_m: 0.2444692201864279

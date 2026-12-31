@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Convert this project's camera_init-frame MPC command to chassis twist.
 
-Only the standard Nav2 controller output is consumed. The MPC diagnostic
-publisher is deliberately not an actuator source. No truth inputs are used.
+The vehicle profile takes the MPC command and uses Nav2's standard output to
+veto motion on goal completion or cancellation. No truth inputs are used.
 """
 import math
 import time
@@ -36,8 +36,13 @@ class NavCommandAdapter(Node):
         self.command = None
         self.odom = None
         self.command_at = self.odom_at = -math.inf
+        command_topic = self.declare_parameter('command_topic', '/sim/nav_cmd_vel_global').value
+        self.require_nav2_intent = self.declare_parameter('require_nav2_intent', False).value
+        self.nav2_intent_at = -math.inf
         self.pub = self.create_publisher(Twist, '/sim/auto_cmd_vel', 10)
-        self.create_subscription(Twist, '/sim/nav_cmd_vel_global', self.on_command, 10)
+        self.create_subscription(Twist, command_topic, self.on_command, 10)
+        if self.require_nav2_intent:
+            self.create_subscription(Twist, '/cmd_vel_nav', self.on_nav2_intent, 10)
         self.create_subscription(Odometry, '/sim/base_odom', self.on_odom,
                                  qos_profile_sensor_data)
         self.create_timer(.02, self.tick, clock=Clock(clock_type=ClockType.STEADY_TIME))
@@ -45,6 +50,14 @@ class NavCommandAdapter(Node):
     def on_command(self, msg):
         self.command = (msg.linear.x, msg.linear.y, msg.angular.z)
         self.command_at = time.monotonic()
+
+    def on_nav2_intent(self, msg):
+        values = (msg.linear.x, msg.linear.y, msg.angular.z)
+        if all(math.isfinite(v) for v in values) and any(values):
+            self.nav2_intent_at = time.monotonic()
+        else:
+            self.nav2_intent_at = -math.inf
+            self.command = None
 
     def on_odom(self, msg):
         if msg.header.frame_id != 'camera_init' or msg.child_frame_id != 'base_footprint':
@@ -56,8 +69,9 @@ class NavCommandAdapter(Node):
     def tick(self):
         now = time.monotonic()
         output = Twist()
-        if self.command is not None and self.odom is not None and \
-                now-self.command_at <= .25 and now-self.odom_at <= .5:
+        if (self.command is not None and self.odom is not None
+                and now-self.command_at <= .25 and now-self.odom_at <= .5
+                and (not self.require_nav2_intent or now-self.nav2_intent_at <= .25)):
             stamp = self.odom.header.stamp
             age = (self.get_clock().now().nanoseconds -
                    stamp.sec*1_000_000_000-stamp.nanosec)*1e-9

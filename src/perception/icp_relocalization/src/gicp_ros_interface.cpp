@@ -1,3 +1,4 @@
+// Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 #include "gicp_ros_interface.hpp"
 #include "gicp_utils.hpp"
 #include <Eigen/Geometry>

@@ -16,7 +16,12 @@ Usage: ./scripts/huananhu_sim.bash [--headless] [--rviz] [--no-localization]
   --map-mode MODE     prior (default) or mapping (no prior map)
   --render-engine ENG ogre (default) or ogre2 (diagnostic; CAD yaw failure on this GPU)
   --real-time-factor F simulator pacing only (default 0.2); physics step and sensor sim rates unchanged
+  --cuda-cad-python PATH  optional Python with PyTorch CUDA for exact CAD LiDAR filtering
+  --fast-sim          opt-in headless 5 ms profile, request 2.5 by default, requires --cuda-cad-python
+  --vehicle-stack     use the vehicle Nav2 launch and the Point-LIO/planner component container
   --saved-map FILE    load a validated saved-map manifest in prior mode
+  --wheel-proportional-gain P  optional simulation roller gain override
+  --spawn-pose JSON    optional simulation spawn [x,y,z,yaw]
   --initial-imu-pose JSON  optional explicit map-to-initial-IMU [x,y,z,r,p,y]
   --headless          run Gazebo server only (-r -s)
   --rviz              start RViz
@@ -28,6 +33,7 @@ Usage: ./scripts/huananhu_sim.bash [--headless] [--rviz] [--no-localization]
                       Fixtures require --physics-test and never start GICP.
   --physics-test      DIAGNOSTIC bounded mechanical test gate. No localization
                       validity or map TF; mutually exclusive with the formal gate.
+  --shutdown-report FILE  write owned-process shutdown evidence
   --check             only verify the overlay provides the required packages
   --check-install     additionally verify the installed resource files
 EOF
@@ -46,6 +52,7 @@ localization=true
 model=huananhu
 drive=rollers
 check_only=false
+shutdown_report=""
 check_install=false
 sampling="${default_sampling}"
 scene=rmul_2027
@@ -54,10 +61,16 @@ navigation="${default_navigation}"
 map_mode=prior
 render_engine="${default_renderer}"
 real_time_factor="${default_factor}"
+pacing_explicit=false
+fast_sim=false
+vehicle_stack=false
 saved_map_manifest=
 render_engine_library=auto
+cuda_cad_python=
 navigation_explicit=false
 initial_imu_pose=
+spawn_pose=
+wheel_proportional_gain=
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -74,9 +87,15 @@ while [[ $# -gt 0 ]]; do
     --map-mode) map_mode="${2:?missing map mode}"; shift ;;
     --render-engine-library) render_engine_library="${2:?missing library path or auto}"; shift ;;
     --render-engine) render_engine="${2:?missing renderer}"; shift ;;
-    --real-time-factor) real_time_factor="${2:?missing factor}"; shift ;;
+    --real-time-factor) real_time_factor="${2:?missing factor}"; pacing_explicit=true; shift ;;
+    --fast-sim) fast_sim=true ;;
+    --vehicle-stack) vehicle_stack=true ;;
+    --cuda-cad-python) cuda_cad_python="${2:?missing Python executable}"; shift ;;
     --saved-map) saved_map_manifest="${2:?missing manifest}"; shift ;;
+    --wheel-proportional-gain) wheel_proportional_gain="${2:?missing wheel gain}"; shift ;;
+    --spawn-pose) spawn_pose="${2:?missing spawn pose JSON}"; shift ;;
     --initial-imu-pose) initial_imu_pose="${2:?missing pose JSON}"; shift ;;
+    --shutdown-report) shutdown_report="${2:?missing report path}"; shift ;;
     --check) check_only=true ;;
     --check-install) check_only=true; check_install=true ;;
     -h|--help) usage; exit 0 ;;
@@ -91,8 +110,21 @@ if [[ "${navigation_explicit}" == false && ( "${localization}" == false || "${ph
 fi
 case "$render_engine" in ogre|ogre2) ;; *) echo "Invalid renderer: $render_engine" >&2; exit 2 ;; esac
 case "$map_mode" in prior|mapping) ;; *) echo "Invalid map mode: $map_mode" >&2; exit 2 ;; esac
+if [[ -n "${cuda_cad_python}" && ( "${cuda_cad_python}" != /* || ! -f "${cuda_cad_python}" || ! -x "${cuda_cad_python}" ) ]]; then
+  echo "--cuda-cad-python requires an absolute executable path." >&2; exit 2
+fi
+if [[ "${fast_sim}" == true ]]; then
+  if [[ -z "${cuda_cad_python}" ]]; then
+    echo "--fast-sim requires --cuda-cad-python." >&2; exit 2
+  fi
+  headless=true
+  if [[ "${pacing_explicit}" == false ]]; then real_time_factor=2.5; fi
+fi
 if [[ "$navigation" == true && ( "$physics_test" == true || "$localization" == false || "$scene" != rmul_2027 ) ]]; then
   echo "Navigation requires rmul_2027 with localization and the formal gate." >&2; exit 2
+fi
+if [[ "${vehicle_stack}" == true && ( "${navigation}" != true || "${fast_sim}" == true ) ]]; then
+  echo "--vehicle-stack requires navigation and is separate from --fast-sim." >&2; exit 2
 fi
 
 case "$sampling" in snapshot|micro_scan) ;; *) echo "Invalid sampling mode: $sampling" >&2; exit 2 ;; esac
@@ -137,6 +169,9 @@ required_packages=(
 if [[ "${navigation}" == true ]]; then
   required_packages+=(nav2_planner nav2_controller nav2_bt_navigator nav2_waypoint_follower nav2_map_server nav2_lifecycle_manager minco_planner minco_controller)
 fi
+if [[ "${vehicle_stack}" == true ]]; then
+  required_packages+=(rclcpp_components nav2_smoother nav2_behaviors nav2_velocity_smoother)
+fi
 for package in "${required_packages[@]}"; do
   if ! ros2 pkg prefix "${package}" >/dev/null 2>&1; then
     echo "Required package missing from overlay: ${package}" >&2
@@ -154,7 +189,7 @@ for executable in sim_lidar_to_livox.py sim_state_adapter.py sim_command_gate.py
   fi
 done
 
-if [[ "${navigation}" == true && ! -x "$(ros2 pkg prefix huananhu_sim_bringup)/lib/huananhu_sim_bringup/simulation_planner_server" ]]; then
+if [[ "${navigation}" == true && "${vehicle_stack}" == false && ! -x "$(ros2 pkg prefix huananhu_sim_bringup)/lib/huananhu_sim_bringup/simulation_planner_server" ]]; then
   echo "Installed simulation_planner_server missing; rebuild huananhu_sim_bringup." >&2; exit 1
 fi
 if [[ "${render_engine}" == ogre && "${render_engine_library}" == auto ]]; then
@@ -193,7 +228,13 @@ if [[ "${check_only}" == true ]]; then
 fi
 
 # Keep this workspace separate from other local robots/simulators by default.
-export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-87}"
+if [[ "${vehicle_stack}" == true ]]; then
+  export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-89}"
+  export ROS_LOCALHOST_ONLY=1
+  export IGN_PARTITION="${IGN_PARTITION:-ds_nav_vehicle_sim}"
+else
+  export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-87}"
+fi
 export IGN_PARTITION="${IGN_PARTITION:-ds_nav_sim}"
 export GZ_PARTITION="${GZ_PARTITION:-${IGN_PARTITION}}"
 exec 9>"${TMPDIR:-/tmp}/ds_nav_sim_${UID}_${ROS_DOMAIN_ID}.lock"
@@ -204,8 +245,18 @@ fi
 echo "Starting ds_nav: ROS_DOMAIN_ID=${ROS_DOMAIN_ID}, IGN_PARTITION=${IGN_PARTITION}, scene=${scene}, sampling=${sampling}, physics_test=${physics_test}"
 extra_launch_args=()
 if [[ -n "${saved_map_manifest}" ]]; then extra_launch_args+=("saved_map_manifest:=${saved_map_manifest}"); fi
+if [[ -n "${wheel_proportional_gain}" ]]; then extra_launch_args+=("wheel_proportional_gain:=${wheel_proportional_gain}"); fi
+if [[ -n "${spawn_pose}" ]]; then extra_launch_args+=("spawn_pose:=${spawn_pose}"); fi
 if [[ -n "${initial_imu_pose}" ]]; then extra_launch_args+=("initial_imu_pose:=${initial_imu_pose}"); fi
-exec /usr/bin/python3 "${script_dir}/sim_supervisor.py" -- ros2 launch huananhu_sim_bringup simulation.launch.py \
+if [[ -n "${cuda_cad_python}" ]]; then extra_launch_args+=("cuda_cad_python:=${cuda_cad_python}"); fi
+if [[ "${fast_sim}" == true ]]; then extra_launch_args+=("accelerated_sim:=true"); fi
+if [[ "${vehicle_stack}" == true ]]; then extra_launch_args+=("vehicle_stack:=true"); fi
+supervisor_args=()
+if [[ -n "${shutdown_report}" ]]; then supervisor_args+=(--shutdown-report "${shutdown_report}"); fi
+if [[ "${rviz}" == true ]]; then supervisor_args+=(--close-rviz-first); fi
+if [[ "${navigation}" == true ]]; then supervisor_args+=(--close-planner-first); fi
+if [[ "${vehicle_stack}" == true ]]; then supervisor_args+=(--close-composed-planner); fi
+exec /usr/bin/python3 "${script_dir}/sim_supervisor.py" "${supervisor_args[@]}" -- ros2 launch huananhu_sim_bringup simulation.launch.py \
   headless:="${headless}" \
   rviz:="${rviz}" \
   localization:="${localization}" \

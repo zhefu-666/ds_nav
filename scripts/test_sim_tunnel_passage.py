@@ -511,11 +511,15 @@ def test_longitudinal_confirmation_pause_keeps_prior_lane_alignment(tmp_path,mon
     import types
     # Exercise the real main loop: initially aligned, zero-command observation
     # pause, then a fresh pose 6mm off-center. Only the longitudinal confirmation
-    # may retain prior qualification; wall loss must require realignment.
+    # may retain prior qualification; wall or gyro loss must require realignment.
     cfg=json.loads((t.RESOURCES/'config/model.json').read_text())
     profile=json.loads((t.RESOURCES/'config/tunnel_profile.json').read_text())
     lane=4.46+profile['lane_body_center_y_m']
-    for reason,expect_forward in [('longitudinal_reacquisition_pending',True),('side_wall_not_fresh',False),('longitudinal_bridge_exhausted',False)]:
+    for reason,expect_forward in [
+        ('longitudinal_reacquisition_pending',True),('side_wall_not_fresh',False),
+        ('longitudinal_bridge_exhausted',False),('gyro_history_not_fresh_or_not_bracketed',False),
+        ('gyro_history_gap',False),
+    ]:
         class FakePassage:
             def __init__(self,*args):
                 self.stamp=0.;self.calls=0;self.contacts=[];self.commands=[]

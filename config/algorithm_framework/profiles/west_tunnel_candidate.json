@@ -1,0 +1,19 @@
+{
+  "tunnel": "west",
+  "center_x_m": -2.5,
+  "real_time_factor": 0.4,
+  "wheel_proportional_gain": 1.0,
+  "runs_per_direction": 5,
+  "directions": {
+    "west_to_east": {
+      "goal": [0.15, 3.2, 0.0],
+      "spawn": null,
+      "initial_imu_pose": null
+    },
+    "east_to_west": {
+      "goal": [-4.8, 3.5, 0.0],
+      "spawn": [-0.3, 3.5, 0.08, 0.0],
+      "initial_imu_pose": [-0.2442402809948698, 3.336405309507516, 0.278643863403111, 0.0, 0.0, 0.0]
+    }
+  }
+}

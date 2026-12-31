@@ -9,6 +9,7 @@ directory or from installed ROS packages.
 import os
 import runpy
 import shutil
+import shlex
 import hashlib
 import json
 import math
@@ -19,8 +20,9 @@ import yaml
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import ExecuteProcess, DeclareLaunchArgument, IncludeLaunchDescription, TimerAction, OpaqueFunction, RegisterEventHandler, LogInfo
+from launch.actions import ExecuteProcess, DeclareLaunchArgument, EmitEvent, IncludeLaunchDescription, TimerAction, OpaqueFunction, RegisterEventHandler, LogInfo
 from launch.event_handlers import OnShutdown, OnProcessExit
+from launch.events import Shutdown
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
@@ -33,7 +35,7 @@ def generate_launch_description():
     res_share = get_package_share_directory("huananhu_sim_resources")
     defaults = json.loads((Path(sim_share) / "config/simulation_defaults.json").read_text())
 
-    # Render only Gazebo/RViz on NVIDIA; algorithm processes retain their CPU environment.
+    # Render Gazebo/RViz on NVIDIA. CAD filtering selects its interpreter separately.
     render_env = {
         "__NV_PRIME_RENDER_OFFLOAD": "1",
         "__GLX_VENDOR_LIBRARY_NAME": "nvidia",
@@ -49,6 +51,8 @@ def generate_launch_description():
     physics_test = LaunchConfiguration("physics_test")
     map_mode = LaunchConfiguration("map_mode")
     navigation = LaunchConfiguration("navigation")
+    accelerated = LaunchConfiguration("accelerated_sim")
+    vehicle_stack = LaunchConfiguration("vehicle_stack")
     rviz = LaunchConfiguration("rviz")
     robot_model = LaunchConfiguration("robot_model")
     drive_model = LaunchConfiguration("drive_model")
@@ -68,6 +72,18 @@ def generate_launch_description():
     sim_args = PythonExpression(["'-r -s' if '", headless, "' == 'true' else '-r'"])
 
     def make_gazebo(context):
+        fast = accelerated.perform(context) == 'true'
+        if vehicle_stack.perform(context) == 'true' and (
+                fast or navigation.perform(context) != 'true'
+                or os.environ.get('ROS_LOCALHOST_ONLY') != '1'):
+            raise ValueError('vehicle_stack requires local-only ROS, navigation and the normal physics profile')
+        if fast and (headless.perform(context) != 'true' or rviz.perform(context) == 'true'
+                     or navigation.perform(context) != 'true' or robot_model.perform(context) != 'huananhu'
+                     or drive_model.perform(context) != 'rollers'
+                     or LaunchConfiguration('sampling_mode').perform(context) != 'micro_scan'
+                     or LaunchConfiguration('self_filter').perform(context) != 'true'
+                     or not LaunchConfiguration('cuda_cad_python').perform(context)):
+            raise ValueError('accelerated_sim requires headless HuNanHu roller navigation, micro_scan, and CUDA CAD filtering')
         if navigation.perform(context).lower() == 'true' and (
                 localization.perform(context).lower() != 'true'
                 or physics_test.perform(context).lower() == 'true'
@@ -90,11 +106,12 @@ def generate_launch_description():
                 raise ValueError('render_engine_library requires ogre and an existing absolute library path')
             engine = str(library.resolve())
         factor = float(LaunchConfiguration('real_time_factor').perform(context))
-        if not 0 < factor <= 2:
-            raise ValueError('real_time_factor must be in (0,2]')
+        factor_limit = 2.5 if fast else 2
+        if not 0 < factor <= factor_limit:
+            raise ValueError(f'real_time_factor must be in (0,{factor_limit}]')
         sdf_path = world_sdf.perform(context)
         cleanup = []
-        if engine != 'ogre2' or factor != 1.0:
+        if engine != 'ogre2' or factor != 1.0 or fast:
             root = ET.parse(sdf_path)
             sensors = root.find(".//plugin[@name='ignition::gazebo::systems::Sensors']/render_engine")
             if sensors is None:
@@ -105,6 +122,11 @@ def generate_launch_description():
             if physics is None:
                 physics = ET.SubElement(world, 'physics', name='simulation_pacing', type='ignored')
                 ET.SubElement(physics, 'max_step_size').text = '0.001'
+            if fast:
+                step = physics.find('max_step_size')
+                if step is None:
+                    step = ET.SubElement(physics, 'max_step_size')
+                step.text = '0.005'
             pacing = physics.find('real_time_factor')
             if pacing is None:
                 pacing = ET.SubElement(physics, 'real_time_factor')
@@ -126,10 +148,17 @@ def generate_launch_description():
                 os.environ.get(name, ''), os.environ.get('LD_LIBRARY_PATH', ''), plugin_paths])
         for name in ('GZ_SIM_RESOURCE_PATH', 'IGN_GAZEBO_RESOURCE_PATH'):
             gazebo_env[name] = os.pathsep.join([os.environ.get(name, ''), model_paths])
+        def gazebo_exited(event, launch_context):
+            if launch_context.is_shutdown:
+                return []
+            if event.returncode:
+                raise RuntimeError(f'Gazebo exited with status {event.returncode}')
+            return [EmitEvent(event=Shutdown(reason='Gazebo exited'))]
+
         return cleanup + [ExecuteProcess(
             cmd=[shutil.which('ign'), 'gazebo', *sim_args.perform(context).split(),
                  sdf_path, '--gui-config', gui_config, '--force-version', '6'],
-            additional_env=gazebo_env, output='screen')]
+            additional_env=gazebo_env, output='screen', on_exit=gazebo_exited)]
     gazebo = OpaqueFunction(function=make_gazebo)
 
     clock_bridge = Node(
@@ -151,46 +180,61 @@ def generate_launch_description():
             "spawn_pose": LaunchConfiguration("spawn_pose"),
             "wheel_integral_gain": LaunchConfiguration("wheel_integral_gain"),
             "wheel_proportional_gain": LaunchConfiguration("wheel_proportional_gain"),
+            "lazy_planar_scan": accelerated,
         }.items(),
     )
 
-    lidar_adapter = Node(
-        package="huananhu_sim_bridge",
-        executable="sim_lidar_to_livox.py",
-        # Tiny 3-column hull products otherwise spawn a large BLAS thread pool.
-        additional_env={'OPENBLAS_NUM_THREADS': '1'},
-        parameters=[
-            {
-                "sampling_mode": LaunchConfiguration("sampling_mode"),
-                "input_topic": "/lidar/points",
-                "output_topic": "/livox/lidar",
-                "scan_lines": 32,
-                "vertical_min_angle": -0.12217304764,
-                "vertical_max_angle": 0.90757121104,
-                "micro_publish_mode": LaunchConfiguration("micro_publish_mode"),
-                "micro_batches": LaunchConfiguration("micro_batches"),
-                "self_filter": ParameterValue(PythonExpression([
-                    "'", robot_model, "' == 'huananhu' and '",
-                    LaunchConfiguration('self_filter'), "' == 'true'"]), value_type=bool),
-                "self_filter_resource_dir": res_share,
-            }
-        ],
-        condition=IfCondition(localization_ok),
-        output="screen",
-    )
+    def make_lidar_adapter(context):
+        python = LaunchConfiguration("cuda_cad_python").perform(context)
+        if python and (not Path(python).is_absolute() or not Path(python).is_file()
+                       or not os.access(python, os.X_OK)):
+            raise ValueError('cuda_cad_python must be an absolute executable path')
+        return [Node(
+            package="huananhu_sim_bridge",
+            executable="sim_lidar_to_livox.py",
+            prefix=shlex.quote(python) if python else None,
+            # Tiny 3-column hull products otherwise spawn a large BLAS thread pool.
+            additional_env={'OPENBLAS_NUM_THREADS': '1'},
+            parameters=[
+                {
+                    "sampling_mode": LaunchConfiguration("sampling_mode"),
+                    "input_topic": "/lidar/points",
+                    "output_topic": "/livox/lidar",
+                    "scan_lines": 32,
+                    "vertical_min_angle": -0.12217304764,
+                    "vertical_max_angle": 0.90757121104,
+                    "micro_publish_mode": LaunchConfiguration("micro_publish_mode"),
+                    "micro_batches": LaunchConfiguration("micro_batches"),
+                    "self_filter": ParameterValue(PythonExpression([
+                        "'", robot_model, "' == 'huananhu' and '",
+                        LaunchConfiguration('self_filter'), "' == 'true'"]), value_type=bool),
+                    "self_filter_resource_dir": res_share,
+                    "self_filter_backend": "cuda" if python else "cpu",
+                }
+            ],
+            condition=IfCondition(localization_ok),
+            output="screen",
+        )]
 
+    lidar_adapter = OpaqueFunction(function=make_lidar_adapter)
+
+    point_lio_config = PathJoinSubstitution([sim_share, 'config', PythonExpression([
+        "'pointlio_sim.yaml' if '", robot_model,
+        "' == 'huananhu' else 'pointlio_carrier.yaml'"])])
     point_lio = Node(
         package="point_lio",
         executable="pointlio_mapping",
-        parameters=[
-            PathJoinSubstitution([sim_share, 'config', PythonExpression([
-                "'pointlio_sim.yaml' if '", robot_model,
-                "' == 'huananhu' else 'pointlio_carrier.yaml'"])]),
-            {"use_sim_time": True},
-        ],
+        parameters=[point_lio_config, {"use_sim_time": True}],
         remappings=[("/tf", "tf"), ("/tf_static", "tf_static")],
-        condition=IfCondition(localization_ok),
+        condition=IfCondition(PythonExpression(["(", localization_ok, ") and '", vehicle_stack, "' == 'false'"])),
         output="screen",
+    )
+    point_lio_container = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(PathJoinSubstitution([
+            get_package_share_directory('point_lio'), 'launch',
+            'single_livox_pointlio_intra_process.launch.py'])),
+        condition=IfCondition(vehicle_stack),
+        launch_arguments={'sensor_source': 'simulated', 'pointlio_params_file': point_lio_config}.items(),
     )
 
     state_adapter = Node(
@@ -303,7 +347,7 @@ def generate_launch_description():
         if event.returncode != 0:
             return [LogInfo(msg='ERROR: localization did not become ready; navigation was not created.')]
         bundle = load_bundle(context)
-        arguments = {'map_mode': map_mode}
+        arguments = {'map_mode': map_mode, 'accelerated_sim': accelerated, 'vehicle_stack': vehicle_stack}
         if bundle:
             arguments['map_yaml'] = bundle['yaml_path']
         return [IncludeLaunchDescription(
@@ -319,7 +363,10 @@ def generate_launch_description():
         target_action=navigation_wait, on_exit=start_navigation))
     nav_command_adapter = Node(
         package='huananhu_sim_bridge', executable='sim_nav_command_adapter.py',
-        parameters=[{'use_sim_time': True}], condition=IfCondition(nav_ok), output='screen',
+        parameters=[{'use_sim_time': True, 'command_topic': PythonExpression([
+            "'/cmd_vel_mpc' if '", vehicle_stack, "' == 'true' else '/sim/nav_cmd_vel_global'"]),
+            'require_nav2_intent': ParameterValue(vehicle_stack, value_type=bool)}],
+        condition=IfCondition(nav_ok), output='screen',
     )
 
     return LaunchDescription(
@@ -359,6 +406,12 @@ def generate_launch_description():
                 "' == 'rmul_2027' else 'false'"])),
             DeclareLaunchArgument('self_filter', default_value='true'),
             DeclareLaunchArgument('saved_map_manifest', default_value=''),
+            DeclareLaunchArgument('cuda_cad_python', default_value='',
+                                  description='Optional absolute Python executable with PyTorch CUDA for exact CAD filtering'),
+            DeclareLaunchArgument('accelerated_sim', default_value='false', choices=['true', 'false'],
+                                  description='Opt-in 5 ms headless simulation profile'),
+            DeclareLaunchArgument('vehicle_stack', default_value='false', choices=['true', 'false'],
+                                  description='Use vehicle Nav2 composition with Gazebo sensor inputs'),
             DeclareLaunchArgument('initial_imu_pose', default_value=''),
             DeclareLaunchArgument("rviz", default_value="false"),
             DeclareLaunchArgument("rviz_config", default_value="sim.rviz",
@@ -384,6 +437,7 @@ def generate_launch_description():
             posture_controller,
             lidar_adapter,
             point_lio,
+            point_lio_container,
             state_adapter,
             local_map_origin,
             TimerAction(period=8.0, actions=[gicp]),

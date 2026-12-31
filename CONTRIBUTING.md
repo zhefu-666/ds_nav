@@ -1,40 +1,27 @@
-# 🛠️ 开发协作指南 (Development Guide)
+<!-- Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md. -->
+# 贡献指南 / Contributing
 
-## 1. 分支规则 (Branch Rules)
-* **`master`**：🔴 **只读**。生产环境代码，严禁直接 Push。
-* **`develop`**：🟢 **工作分支**。所有开发都在这里进行。
+## 1. 选择分支 / Choose a base
 
----
+请从 `main` 创建主题分支，提交 PR 时明确选择 `main` 作为目标。仿真开发如需基于 `simulation`，请在 PR 中注明对应提交。历史分支 `static-maps` 不包含本指南描述的完整工程。
 
-## 2. 开发者操作指令 (Developer Workflow)
+Fork this repository and create a topic branch from `main`. Select the intended base explicitly when opening a pull request. For changes specific to `simulation`, identify the exact base commit and explain the dependency.
 
-### 📌 第一次加入项目
 ```bash
-# 克隆项目
-git clone https://gitee.com/bitrm2027navigation/2027-sentry-navi.git
-
-# 进入目录
-cd 2027-sentry-navi
-
-# ⚠️ 切换到 develop 分支 (严禁在 master 修改)
-git checkout develop
-``` 
-### 日常开发流程
-```bash
-# 1. 开工前必做：拉取最新代码
-git pull origin develop
-
-# ... (写代码) ...
-
-# 2. 提交代码到本地
-git add .
-git commit -m "feat: 描述具体修改"
-
-# 3. 推送到远程 develop
-git push origin develop
-# ❌ 禁止操作：
-git push origin master
+git clone --branch main https://github.com/zhefu-666/ds_nav.git
+cd ds_nav
+git switch -c fix/replay-example
 ```
+
+上面的命令用于本地开发。外部贡献者请将克隆地址替换为自己的 fork。
+If you contribute from a fork, use your fork URL in the clone command.
+
+## 2. 验证与提交 / Test and document
+
+- 仿真接口变更请运行[快速测试](README.en.md#run-the-headless-demo)，说明种子、命令、预期与实际行为。涉及实车时单独说明硬件和标定条件。
+- Include a short reproduction, the affected module, and the checks you actually ran. Mark skipped checks explicitly. Separate offline, simulator and robot results.
+- Remove credentials, private addresses, team-only maps and personal data from attachments. Check redistribution rights for third-party assets.
+- Keep unrelated formatting and generated run directories out of the patch.
 
 ## 3. 代码提交规范 (Commit Message Guide)
 
@@ -50,5 +37,5 @@ git push origin master
 
 
 **示例：**
-> git commit -m "feat: 增加了用户登录界面的UI"
-> git commit -m "fix: 修复了数据解析时的空指针崩溃"
+> git commit -m "feat: 补充仿真回放事件标记"
+> git commit -m "fix: 修复回放读取空帧时的异常"

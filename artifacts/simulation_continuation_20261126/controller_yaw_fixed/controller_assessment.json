@@ -1,0 +1,74 @@
+{
+  "passed": true,
+  "evaluation_only": true,
+  "truth_used_for_control": false,
+  "interval_ns": [
+    5227000000,
+    17748000000
+  ],
+  "streams": {
+    "truth": {
+      "passed": true,
+      "reasons": [],
+      "samples": 602,
+      "maximum_gap_ns": 21000001,
+      "allowed_gap_ns": 150000000
+    },
+    "contact_status": {
+      "passed": true,
+      "reasons": [],
+      "samples": 248,
+      "maximum_gap_ns": 51000000,
+      "allowed_gap_ns": 150000000
+    },
+    "command": {
+      "passed": true,
+      "reasons": [],
+      "samples": 4176,
+      "maximum_gap_ns": 4000000,
+      "allowed_gap_ns": 150000000
+    }
+  },
+  "reasons": [],
+  "endpoints": [
+    {
+      "number": 1,
+      "target": [
+        -0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.008644583056750366,
+      "yaw_deg": 2.001486166214233
+    },
+    {
+      "number": 2,
+      "target": [
+        0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.017789058015214337,
+      "yaw_deg": 0.4610044944935958
+    },
+    {
+      "number": 3,
+      "target": [
+        -0.3,
+        4.0,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.006439547605077624,
+      "yaw_deg": 0.16636783717277798
+    }
+  ],
+  "expected_count": 3,
+  "mission_failure": null,
+  "post_cleanup_commands": 766
+}

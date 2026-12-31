@@ -1,0 +1,25 @@
+schema_version: 1
+name: f_wheel_legged_sim
+robot_spec: ../robots/wheel_legged_v1.yaml
+pipeline: search_then_optimize
+plugins:
+  search: search_plugins:Smac
+  trajectory: plugins:Minco
+  controller: wheel_legged:WheelLeggedTracker
+map:
+  path: ../../../src/simulation_integration/huananhu_sim_bringup/maps/rmul_2027.yaml
+  reduction: 5
+  clearance_m: 0.28
+  scene:
+    world: ../../../src/simulation_integration/huananhu_sim_resources/worlds/rmul_2027_world.sdf
+    model: ../../../src/simulation_integration/huananhu_sim_resources/models/rmul_2027/model.sdf
+    blocked_collisions: [west_roof, east_roof]
+# Hardware capabilities do not override the simulation command gate.
+limits:
+  speed_m_s: 0.20
+  yaw_rad_s: 0.50
+  acceleration_m_s2: 0.28
+# Surveyed 0.8 m lanes in map coordinates (sim_tunnel_passage.py).
+low_clearance_zones:
+  - {x_min: -3.50, x_max: -1.50, y_min: 4.06, y_max: 4.86, target_height_m: 0.20}
+  - {x_min: 1.50, x_max: 3.50, y_min: -2.86, y_max: -2.06, target_height_m: 0.20}

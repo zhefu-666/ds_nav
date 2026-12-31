@@ -15,9 +15,13 @@ from sensor_msgs.msg import Imu,JointState
 from rclpy.qos import qos_profile_sensor_data
 
 
+DEFAULT_MOTION_LIMITS = (.3, .5, .3, .8)
+
+
 class CommandGate(Node):
-    def __init__(self):
+    def __init__(self, *, motion_limits=DEFAULT_MOTION_LIMITS):
         super().__init__('sim_command_gate')
+        self.motion_limits = motion_limits  # speed, yaw rate, linear and angular acceleration
         self.mode='disabled';self.command=None;self.command_at=0.;self.valid=False;self.valid_at=0.
         self.output=Twist();self.last=time.monotonic()
         self.healthy_at={};self.upright=False
@@ -88,10 +92,11 @@ class CommandGate(Node):
             self.command=None;self.output=Twist()
         else:
             x,y,w=self.command;norm=math.hypot(x,y)
-            if norm>.3:x*=.3/norm;y*=.3/norm
-            w=max(-.5,min(.5,w))
+            speed,yaw,accel,alpha=self.motion_limits
+            if norm>speed:x*=speed/norm;y*=speed/norm
+            w=max(-yaw,min(yaw,w))
             old=[self.output.linear.x,self.output.linear.y,self.output.angular.z]
-            targets=[x,y,w];step=[.3*dt,.3*dt,.8*dt]
+            targets=[x,y,w];step=[accel*dt,accel*dt,alpha*dt]
             new=[a+max(-s,min(s,b-a)) for a,b,s in zip(old,targets,step)]
             self.output.linear.x,self.output.linear.y,self.output.angular.z=new
         self.pub.publish(self.output);self.status.publish(String(data=reason))

@@ -1,0 +1,102 @@
+<?xml version="1.0"?>
+<robot name="wheel_legged_v1">
+  <link name="chassis">
+    <inertial><mass value="6"/><inertia ixx=".04" iyy=".055" izz=".09" ixy="0" ixz="0" iyz="0"/></inertial>
+    <collision><geometry><box size=".32 .26 .07"/></geometry></collision>
+    <visual><geometry><box size=".32 .26 .07"/></geometry><material name="blue"><color rgba=".09 .27 .52 1"/></material></visual>
+    <visual><origin xyz="0 0.125 -.08"/><geometry><box size=".052 .04 .1"/></geometry></visual>
+    <visual><origin xyz="0 -0.125 -.08"/><geometry><box size=".052 .04 .1"/></geometry></visual>
+    <visual name="armor_front"><origin xyz=".157 0 0"/><geometry><box size=".006 .14 .055"/></geometry><material name="armor"><color rgba=".1 .6 1 1"/></material></visual>
+    <visual name="armor_back"><origin xyz="-.157 0 0"/><geometry><box size=".006 .14 .055"/></geometry><material name="armor"/></visual>
+    <visual name="armor_left"><origin xyz="0 .127 0"/><geometry><box size=".14 .006 .055"/></geometry><material name="armor"/></visual>
+    <visual name="armor_right"><origin xyz="0 -.127 0"/><geometry><box size=".14 .006 .055"/></geometry><material name="armor"/></visual>
+  </link>
+  <link name="gimbal_yaw">
+    <inertial><mass value=".04"/><inertia ixx=".00001" iyy=".00001" izz=".000015" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><cylinder radius=".025" length=".016"/></geometry></visual>
+  </link>
+  <joint name="gimbal_yaw_joint" type="revolute">
+    <parent link="chassis"/><child link="gimbal_yaw"/><origin xyz=".09 0 -.043"/>
+    <axis xyz="0 0 1"/><limit lower="-3.141593" upper="3.141593" effort="1" velocity="4"/>
+  </joint>
+  <link name="gimbal_pitch">
+    <inertial><mass value=".04"/><inertia ixx=".000012" iyy=".00002" izz=".00002" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual name="barrel_17_42mm"><origin xyz=".03 0 0" rpy="0 1.570796327 0"/><geometry><cylinder radius=".023" length=".06"/></geometry></visual>
+    <collision name="barrel_envelope"><origin xyz=".03 0 0" rpy="0 1.570796327 0"/><geometry><cylinder radius=".023" length=".06"/></geometry></collision>
+  </link>
+  <joint name="gimbal_pitch_joint" type="revolute">
+    <parent link="gimbal_yaw"/><child link="gimbal_pitch"/><origin xyz="0 0 -.032"/>
+    <axis xyz="0 1 0"/><limit lower="-.18" upper=".18" effort="1" velocity="2"/>
+  </joint>
+  <link name="imu_link"/>
+  <joint name="imu_joint" type="fixed"><parent link="chassis"/><child link="imu_link"/></joint>
+  <link name="lidar_mount">
+    <inertial><mass value=".12"/><inertia ixx=".00006" iyy=".00006" izz=".0001" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><geometry><cylinder radius=".04" length=".03"/></geometry></visual>
+    <collision><geometry><cylinder radius=".04" length=".03"/></geometry></collision>
+  </link>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="chassis"/><child link="lidar_mount"/><origin xyz="0 0 .05"/>
+  </joint>
+  <gazebo reference="chassis">
+    <sensor name="chassis_imu" type="imu">
+      <always_on>true</always_on><update_rate>200</update_rate><topic>/wheel_legged/imu</topic>
+    </sensor>
+  </gazebo>
+  <gazebo reference="lidar_mount">
+    <sensor name="navigation_lidar3d" type="gpu_lidar">
+      <always_on>true</always_on><update_rate>10</update_rate><topic>/wheel_legged/lidar</topic>
+      <ray>
+        <scan>
+          <horizontal><samples>360</samples><resolution>1</resolution><min_angle>-3.141593</min_angle><max_angle>3.141593</max_angle></horizontal>
+          <vertical><samples>32</samples><resolution>1</resolution><min_angle>-.12217</min_angle><max_angle>.90757</max_angle></vertical>
+        </scan>
+        <range><min>.08</min><max>20</max><resolution>.01</resolution></range>
+      </ray>
+    </sensor>
+  </gazebo>
+  <link name="left_leg">
+    <inertial><origin xyz="0 0 .03"/><mass value=".5"/><inertia ixx=".001" iyy=".003" izz=".0025" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></visual>
+    <collision><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></collision>
+    <visual><origin xyz="0 0.0275 0"/><geometry><box size=".03 .055 .03"/></geometry></visual>
+    <visual><origin xyz="0 0 -.043"/><geometry><box size=".26 .02 .018"/></geometry></visual>
+    <collision><origin xyz=".12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
+    <collision><origin xyz="-.12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
+  </link>
+  <joint name="left_leg_joint" type="prismatic">
+    <parent link="chassis"/><child link="left_leg"/><origin xyz="0 0.125 -.245"/>
+    <axis xyz="0 0 1"/><limit lower="0" upper=".18" effort="300" velocity=".25"/>
+  </joint>
+  <link name="left_wheel">
+    <inertial><mass value=".6"/><inertia ixx=".00086" iyy=".00147" izz=".00086" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></visual>
+    <collision><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></collision>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="left_leg"/><child link="left_wheel"/><origin xyz="0 0.055 0"/>
+    <axis xyz="0 1 0"/><limit effort="20" velocity="25"/>
+  </joint>
+  <link name="right_leg">
+    <inertial><origin xyz="0 0 .03"/><mass value=".5"/><inertia ixx=".001" iyy=".003" izz=".0025" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></visual>
+    <collision><origin xyz="0 0 .05"/><geometry><box size=".038 .03 .14"/></geometry></collision>
+    <visual><origin xyz="0 -0.0275 0"/><geometry><box size=".03 .055 .03"/></geometry></visual>
+    <visual><origin xyz="0 0 -.043"/><geometry><box size=".26 .02 .018"/></geometry></visual>
+    <collision><origin xyz=".12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
+    <collision><origin xyz="-.12 0 -.054"/><geometry><sphere radius=".015"/></geometry></collision>
+  </link>
+  <joint name="right_leg_joint" type="prismatic">
+    <parent link="chassis"/><child link="right_leg"/><origin xyz="0 -0.125 -.245"/>
+    <axis xyz="0 0 1"/><limit lower="0" upper=".18" effort="300" velocity=".25"/>
+  </joint>
+  <link name="right_wheel">
+    <inertial><mass value=".6"/><inertia ixx=".00086" iyy=".00147" izz=".00086" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></visual>
+    <collision><origin rpy="1.570796327 0 0"/><geometry><cylinder radius=".07" length=".05"/></geometry></collision>
+  </link>
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="right_leg"/><child link="right_wheel"/><origin xyz="0 -0.055 0"/>
+    <axis xyz="0 1 0"/><limit effort="20" velocity="25"/>
+  </joint>
+</robot>

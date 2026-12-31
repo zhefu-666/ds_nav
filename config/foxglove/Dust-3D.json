@@ -1,0 +1,70 @@
+{
+  "configById": {
+    "3D!dustNav2026": {
+      "fixedFrame": "map",
+      "followTf": "map",
+      "followMode": "follow-pose",
+      "scene": {
+        "backgroundColor": "#303030",
+        "transforms": {
+          "visible": true,
+          "showLabel": false,
+          "axisSize": 0.3
+        }
+      },
+      "cameraState": {
+        "perspective": true,
+        "phi": 0,
+        "thetaOffset": 0,
+        "distance": 11,
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "fovy": 45,
+        "near": 0.01,
+        "far": 5000
+      },
+      "transforms": {},
+      "layers": {},
+      "topics": {
+        "/map": {
+          "visible": true,
+          "drawBehind": true,
+          "colorMode": "custom",
+          "minColor": "#ffffff",
+          "maxColor": "#000000",
+          "unknownColor": "#707070",
+          "alpha": 0.5
+        },
+        "/liu_view/map3d": {
+          "visible": false,
+          "pointSize": 2,
+          "pointShape": "circle",
+          "colorMode": "flat",
+          "colorField": "z",
+          "flatColor": "#87B6D9",
+          "decayTime": 0
+        },
+        "/liu_view/terrain": {
+          "visible": true
+        },
+        "/liu_view/history": {
+          "visible": true
+        },
+        "/liu_view/shadow": {
+          "visible": true
+        }
+      }
+    }
+  },
+  "layout": "3D!dustNav2026",
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "interactiveVariables": {},
+  "version": 1
+}

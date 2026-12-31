@@ -1,0 +1,142 @@
+{
+  "passed": true,
+  "evaluation_only": true,
+  "truth_used_for_control": false,
+  "interval_ns": [
+    11621999999,
+    3050489999999
+  ],
+  "streams": {
+    "truth": {
+      "passed": true,
+      "reasons": [],
+      "samples": 146194,
+      "maximum_gap_ns": 21000001,
+      "allowed_gap_ns": 150000000
+    },
+    "contact_status": {
+      "passed": true,
+      "reasons": [],
+      "samples": 59949,
+      "maximum_gap_ns": 51000000,
+      "allowed_gap_ns": 150000000
+    },
+    "command": {
+      "passed": true,
+      "reasons": [],
+      "samples": 402447,
+      "maximum_gap_ns": 43000000,
+      "allowed_gap_ns": 150000000
+    }
+  },
+  "reasons": [],
+  "smac_open_set_exhausted_count": 0,
+  "expected_post_navigation_goals": 0,
+  "post_navigation_endpoints": [],
+  "endpoints": [
+    {
+      "stage": "approach",
+      "target": [
+        -0.8,
+        3.3,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.02268706524889983,
+      "yaw_error_rad": 0.023894004764015014
+    },
+    {
+      "stage": "entrance",
+      "target": [
+        -0.8,
+        4.380712358517346,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.012853202449380107,
+      "yaw_error_rad": 0.015072028853216988
+    },
+    {
+      "stage": "passage",
+      "target": [
+        -4.2,
+        4.380712358517346,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.014627268432982602,
+      "yaw_error_rad": 0.0010777965029496511
+    },
+    {
+      "stage": "passage",
+      "target": [
+        -0.7999999999999998,
+        4.380712358517346,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.014269819446724737,
+      "yaw_error_rad": 0.010991011744868424
+    },
+    {
+      "stage": "passage",
+      "target": [
+        -4.2,
+        4.380712358517346,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.008097186247428584,
+      "yaw_error_rad": 0.00840230986613331
+    },
+    {
+      "stage": "passage",
+      "target": [
+        -0.7999999999999998,
+        4.380712358517346,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.013956658030426033,
+      "yaw_error_rad": 0.0041915973860139595
+    },
+    {
+      "stage": "passage",
+      "target": [
+        -4.2,
+        4.380712358517346,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.021741969844491223,
+      "yaw_error_rad": 0.01166897407694031
+    },
+    {
+      "stage": "departure",
+      "target": [
+        -4.2,
+        3.3,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.014609313581288296,
+      "yaw_error_rad": 0.004001100857799493
+    },
+    {
+      "stage": "goal",
+      "target": [
+        -4.8,
+        3.5,
+        0.0
+      ],
+      "passed": true,
+      "xy_error_m": 0.003270213964865664,
+      "yaw_error_rad": 0.006451462865205577
+    }
+  ],
+  "cad_scored_samples": 146194,
+  "cad_rejected_samples": 0,
+  "minimum_roof_margin_m": 0.004500959957618289,
+  "minimum_side_margin_m": 0.004041401371025599,
+  "expected_passes": 5
+}

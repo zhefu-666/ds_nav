@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 from scipy.spatial import ConvexHull,cKDTree
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from cad_self_filter import CadSelfFilter,MeasuredJointHistory,closest_triangle_points
+from cad_self_filter import CadSelfFilter,MeasuredJointHistory,closest_triangle_points,triangle_bounds_tree
 
 class SelfFilterTest(unittest.TestCase):
     def test_surface_only_near_obstacle_and_unknown_interior(self):
@@ -30,8 +30,7 @@ class SelfFilterTest(unittest.TestCase):
     @staticmethod
     def install_visual_index(f, link, triangles):
         f.visual_bounds={link:(triangles.min(1),triangles.max(1))}
-        radius=np.linalg.norm(triangles-triangles.mean(1)[:,None,:],axis=2).max()
-        f.visual_trees={link:[(float(radius),np.arange(len(triangles)),cKDTree(triangles.mean(1)))]}
+        f.visual_bvh={link:triangle_bounds_tree(triangles)}
 
     def test_long_face_fallback_keeps_nearby_obstacle(self):
         f=self.cached_fixture()

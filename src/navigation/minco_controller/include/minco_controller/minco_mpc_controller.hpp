@@ -1,3 +1,4 @@
+// Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 #pragma once
 
 #include <cstdint>
@@ -64,6 +65,7 @@ private:
   // --- Reference and Path Processing ---
   // Find the nearest point on cached trajectory and build horizon reference sequence.
   bool buildReferenceFromOptPath(const State & curr, std::vector<ReferencePoint> & out_ref) const;
+  bool hasInPlaceRotationClearance(double x, double y) const;
 
   bool transformPathToOdom(const ros_interfaces::msg::MpcPositionCommand::SharedPtr & opt,
     std::vector<ros_interfaces::msg::PositionCommand> & out_cmds) const;
@@ -160,6 +162,7 @@ private:
   double lidar_offset_y_{0.0};
   double lidar_roll_offset_ = 0.0;
   bool use_small_gyro_mode_{true};
+  bool allow_in_place_goal_rotation_{false};
   MpcPerformanceMonitor mpc_perf_monitor_;
   long long last_mpc_perf_stamp_ns_{0};
 

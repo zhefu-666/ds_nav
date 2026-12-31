@@ -1,0 +1,218 @@
+{
+  "passed": true,
+  "evaluation_only": true,
+  "truth_used_for_control": false,
+  "interval_ns": [
+    5331000000,
+    71302000000
+  ],
+  "streams": {
+    "truth": {
+      "passed": true,
+      "reasons": [],
+      "samples": 3204,
+      "maximum_gap_ns": 21000001,
+      "allowed_gap_ns": 150000000
+    },
+    "contact_status": {
+      "passed": true,
+      "reasons": [],
+      "samples": 1306,
+      "maximum_gap_ns": 51000000,
+      "allowed_gap_ns": 150000000
+    },
+    "command": {
+      "passed": true,
+      "reasons": [],
+      "samples": 22071,
+      "maximum_gap_ns": 5000000,
+      "allowed_gap_ns": 150000000
+    }
+  },
+  "reasons": [],
+  "endpoints": [
+    {
+      "number": 1,
+      "target": [
+        -0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.013085821336905392,
+      "yaw_deg": 1.1846478745810978
+    },
+    {
+      "number": 2,
+      "target": [
+        0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.021790907044720483,
+      "yaw_deg": 2.2483300443500283
+    },
+    {
+      "number": 3,
+      "target": [
+        -0.3,
+        4.0,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.0037643937239601345,
+      "yaw_deg": 0.3115403109938223
+    },
+    {
+      "number": 4,
+      "target": [
+        -0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.017591263430669215,
+      "yaw_deg": 0.5287953006093409
+    },
+    {
+      "number": 5,
+      "target": [
+        0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.016867243566057514,
+      "yaw_deg": 1.1942887160314084
+    },
+    {
+      "number": 6,
+      "target": [
+        -0.3,
+        4.0,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.008791545473646408,
+      "yaw_deg": 0.24700768422344943
+    },
+    {
+      "number": 7,
+      "target": [
+        -0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.019804317070628994,
+      "yaw_deg": 0.36800124461800443
+    },
+    {
+      "number": 8,
+      "target": [
+        0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.0038359281571636854,
+      "yaw_deg": 0.1743680785089743
+    },
+    {
+      "number": 9,
+      "target": [
+        -0.3,
+        4.0,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.00719422021057944,
+      "yaw_deg": 0.025321397666959906
+    },
+    {
+      "number": 10,
+      "target": [
+        -0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.0292681610117104,
+      "yaw_deg": 0.9439708661185646
+    },
+    {
+      "number": 11,
+      "target": [
+        0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.012925174525769394,
+      "yaw_deg": 0.6279375711623757
+    },
+    {
+      "number": 12,
+      "target": [
+        -0.3,
+        4.0,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.013410036817366782,
+      "yaw_deg": 1.8439875794266323
+    },
+    {
+      "number": 13,
+      "target": [
+        -0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.013836474255404583,
+      "yaw_deg": 0.5516491459799592
+    },
+    {
+      "number": 14,
+      "target": [
+        0.3,
+        3.3,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.010165846340641714,
+      "yaw_deg": 0.1944914452730576
+    },
+    {
+      "number": 15,
+      "target": [
+        -0.3,
+        4.0,
+        0.0
+      ],
+      "action_status": 4,
+      "passed": true,
+      "xy_m": 0.01199953773000917,
+      "yaw_deg": 0.5799959995509503
+    }
+  ],
+  "expected_count": 15,
+  "mission_failure": null,
+  "post_cleanup_commands": 764
+}

@@ -11,6 +11,7 @@ from the fact that a posture string was sent.
 import json
 import math
 from pathlib import Path
+import signal
 import sys
 
 import rclpy
@@ -18,6 +19,7 @@ from ament_index_python.packages import get_package_share_directory
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from rclpy.signals import SignalHandlerOptions
 from ros_gz_interfaces.msg import Contacts
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, Float64, Float64MultiArray, String
@@ -191,15 +193,24 @@ class PostureController(Node):
 
 
 def main():
-    rclpy.init()
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     try:
         joint_positions, smooth_step = _import_kinematic_math()
         node = PostureController(joint_positions, smooth_step)
     except Exception:
         rclpy.shutdown()
         raise
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
     try:
-        rclpy.spin(node)
+        while rclpy.ok() and not stopping:
+            rclpy.spin_once(node, timeout_sec=.1)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:

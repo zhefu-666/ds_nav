@@ -1,0 +1,43 @@
+{
+  "domain": 214,
+  "partition": "ds_nav_acceptance_20261126_214",
+  "mode": "prior",
+  "simulation": [
+    "/usr/bin/python3",
+    "scripts/sim_supervisor.py",
+    "--close-planner-first",
+    "--shutdown-report",
+    "/home/liu/ds_nav/artifacts/simulation_20261128_resume/navigation_15_cuda_official_2x_margin/shutdown.json",
+    "--",
+    "ros2",
+    "launch",
+    "huananhu_sim_bringup",
+    "simulation.launch.py",
+    "headless:=true",
+    "rviz:=false",
+    "real_time_factor:=2.5",
+    "wheel_proportional_gain:=1.0",
+    "wheel_integral_gain:=1.0",
+    "spawn_pose:=[-0.3197050211633359, 4.013456218973048, 0.08, -0.04227633211299454]",
+    "initial_imu_pose:=[-0.27090924753155954, 3.847651087880735, 0.278643863403111, 0.0, 0.0, -0.04227633211299454]",
+    "accelerated_sim:=true",
+    "cuda_cad_python:=/home/liu/rknn-env/bin/python"
+  ],
+  "task": [
+    "/usr/bin/python3",
+    "scripts/sim_nav_trial.py",
+    "--mission",
+    "artifacts/reliability_20261112/tunnel_runs/local_default_gain_stress_56/local_navigation_targets.json",
+    "--ready-timeout",
+    "60",
+    "--goal-timeout",
+    "90",
+    "--out",
+    "artifacts/simulation_20261128_resume/navigation_15_cuda_official_2x_margin/local_navigation.json"
+  ],
+  "trajectory_recording": true,
+  "close_rviz_first": false,
+  "post_task_wall_seconds": 8.0,
+  "runner": "artifacts/simulation_20261128_resume/run_fixture_production_shutdown.py",
+  "wall_budget": 390
+}

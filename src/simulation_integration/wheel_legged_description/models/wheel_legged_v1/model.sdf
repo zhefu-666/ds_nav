@@ -1,0 +1,179 @@
+<?xml version="1.0"?>
+<sdf version="1.8">
+  <!-- Model origin is the ground plane. Positive leg travel retracts both axles. -->
+  <model name="wheel_legged_v1">
+    <link name="chassis">
+      <pose>0 0 .315 0 0 0</pose>
+      <inertial><mass>6</mass><inertia><ixx>.04</ixx><iyy>.055</iyy><izz>.09</izz></inertia></inertial>
+      <collision name="body"><geometry><box><size>.32 .26 .07</size></box></geometry></collision>
+      <visual name="body_visual">
+        <geometry><box><size>.32 .26 .07</size></box></geometry>
+        <material><diffuse>.09 .27 .52 1</diffuse></material>
+      </visual>
+      <visual name="armor_front"><pose>.157 0 0 0 0 0</pose><geometry><box><size>.006 .14 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
+      <visual name="armor_back"><pose>-.157 0 0 0 0 0</pose><geometry><box><size>.006 .14 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
+      <visual name="armor_left"><pose>0 .127 0 0 0 0</pose><geometry><box><size>.14 .006 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
+      <visual name="armor_right"><pose>0 -.127 0 0 0 0</pose><geometry><box><size>.14 .006 .055</size></box></geometry><material><diffuse>.1 .6 1 1</diffuse></material></visual>
+      <sensor name="body_contact" type="contact">
+        <always_on>true</always_on><update_rate>50</update_rate>
+        <contact><collision>body</collision><topic>/assessment/body_contacts</topic></contact>
+      </sensor>
+      <sensor name="chassis_imu" type="imu">
+        <always_on>true</always_on><update_rate>200</update_rate>
+        <topic>/wheel_legged/imu</topic><ignition_frame_id>imu_link</ignition_frame_id>
+      </sensor>
+      <visual name="left_sleeve">
+        <pose>0 0.125 -.08 0 0 0</pose>
+        <geometry><box><size>.052 .04 .1</size></box></geometry>
+      </visual>
+      <visual name="right_sleeve">
+        <pose>0 -0.125 -.08 0 0 0</pose>
+        <geometry><box><size>.052 .04 .1</size></box></geometry>
+      </visual>
+    </link>
+    <link name="gimbal_yaw">
+      <pose>.09 0 .272 0 0 0</pose>
+      <inertial><mass>.04</mass><inertia><ixx>.00001</ixx><iyy>.00001</iyy><izz>.000015</izz></inertia></inertial>
+      <visual name="ring"><geometry><cylinder><radius>.025</radius><length>.016</length></cylinder></geometry></visual>
+    </link>
+    <joint name="gimbal_yaw_joint" type="revolute">
+      <parent>chassis</parent><child>gimbal_yaw</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>-3.141593</lower><upper>3.141593</upper><effort>1</effort><velocity>4</velocity></limit></axis>
+    </joint>
+    <link name="gimbal_pitch">
+      <pose>.09 0 .24 0 0 0</pose>
+      <inertial><mass>.04</mass><inertia><ixx>.000012</ixx><iyy>.00002</iyy><izz>.00002</izz></inertia></inertial>
+      <visual name="barrel_17_42mm"><pose>.03 0 0 0 1.570796327 0</pose><geometry><cylinder><radius>.023</radius><length>.06</length></cylinder></geometry></visual>
+      <collision name="barrel_envelope"><pose>.03 0 0 0 1.570796327 0</pose><geometry><cylinder><radius>.023</radius><length>.06</length></cylinder></geometry></collision>
+    </link>
+    <joint name="gimbal_pitch_joint" type="revolute">
+      <parent>gimbal_yaw</parent><child>gimbal_pitch</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-.18</lower><upper>.18</upper><effort>1</effort><velocity>2</velocity></limit></axis>
+    </joint>
+    <plugin filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+      <joint_name>gimbal_yaw_joint</joint_name><topic>/wheel_legged/gimbal_yaw_position</topic>
+      <p_gain>.15</p_gain><i_gain>0</i_gain><d_gain>.005</d_gain>
+    </plugin>
+    <plugin filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+      <joint_name>gimbal_pitch_joint</joint_name><topic>/wheel_legged/gimbal_pitch_position</topic>
+      <p_gain>.12</p_gain><i_gain>0</i_gain><d_gain>.003</d_gain>
+    </plugin>
+    <link name="lidar_mount">
+      <pose>0 0 .365 0 0 0</pose>
+      <inertial><mass>.12</mass><inertia><ixx>.00006</ixx><iyy>.00006</iyy><izz>.0001</izz></inertia></inertial>
+      <collision name="housing"><geometry><cylinder><radius>.04</radius><length>.03</length></cylinder></geometry></collision>
+      <visual name="housing_visual"><geometry><cylinder><radius>.04</radius><length>.03</length></cylinder></geometry></visual>
+      <sensor name="navigation_lidar3d" type="gpu_lidar">
+        <topic>/wheel_legged/lidar</topic><ignition_frame_id>lidar_mount</ignition_frame_id>
+        <always_on>true</always_on><update_rate>10</update_rate>
+        <ray>
+          <scan>
+            <horizontal><samples>360</samples><resolution>1</resolution><min_angle>-3.141593</min_angle><max_angle>3.141593</max_angle></horizontal>
+            <vertical><samples>32</samples><resolution>1</resolution><min_angle>-.12217</min_angle><max_angle>.90757</max_angle></vertical>
+          </scan>
+          <range><min>.08</min><max>20</max><resolution>.01</resolution></range>
+        </ray>
+      </sensor>
+    </link>
+    <joint name="lidar_joint" type="fixed"><parent>chassis</parent><child>lidar_mount</child></joint>
+    <link name="left_leg">
+      <pose>0 0.125 .07 0 0 0</pose>
+      <inertial><pose>0 0 .03 0 0 0</pose><mass>.5</mass><inertia><ixx>.001</ixx><iyy>.003</iyy><izz>.0025</izz></inertia></inertial>
+      <visual name="slider_visual"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></visual>
+      <collision name="slider"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></collision>
+      <visual name="axle"><pose>0 0.0275 0 0 0 0</pose><geometry><box><size>.03 .055 .03</size></box></geometry></visual>
+      <!-- Low-friction anti-tip skids approximate pitch stabilization for this navigation MVP. -->
+      <visual name="rail"><pose>0 0 -.043 0 0 0</pose><geometry><box><size>.26 .02 .018</size></box></geometry></visual>
+      <collision name="front_skid">
+        <pose>0.12 0 -.054 0 0 0</pose><geometry><sphere><radius>.015</radius></sphere></geometry>
+        <surface><friction><ode><mu>.01</mu><mu2>.01</mu2></ode></friction></surface>
+      </collision>
+      <collision name="rear_skid">
+        <pose>-0.12 0 -.054 0 0 0</pose><geometry><sphere><radius>.015</radius></sphere></geometry>
+        <surface><friction><ode><mu>.01</mu><mu2>.01</mu2></ode></friction></surface>
+      </collision>
+    </link>
+    <joint name="left_leg_joint" type="prismatic">
+      <parent>chassis</parent><child>left_leg</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>0</lower><upper>.18</upper><effort>300</effort><velocity>.25</velocity></limit></axis>
+    </joint>
+    <link name="left_wheel">
+      <pose>0 0.18 .07 0 0 0</pose>
+      <inertial><mass>.6</mass><inertia><ixx>.00086</ixx><iyy>.00147</iyy><izz>.00086</izz></inertia></inertial>
+      <collision name="tire">
+        <pose>0 0 0 1.570796327 0 0</pose>
+        <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
+      </collision>
+      <visual name="tire_visual">
+        <pose>0 0 0 1.570796327 0 0</pose>
+        <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
+        <material><diffuse>.06 .07 .08 1</diffuse></material>
+      </visual>
+    </link>
+    <joint name="left_wheel_joint" type="revolute">
+      <parent>left_leg</parent><child>left_wheel</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-1e16</lower><upper>1e16</upper><effort>20</effort><velocity>25</velocity></limit></axis>
+    </joint>
+    <plugin filename="ignition-gazebo-joint-controller-system" name="ignition::gazebo::systems::JointController">
+      <joint_name>left_wheel_joint</joint_name><topic>/wheel_legged/left_wheel_velocity</topic>
+    </plugin>
+    <plugin filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+      <joint_name>left_leg_joint</joint_name><topic>/wheel_legged/left_leg_position</topic>
+      <!-- Per-leg gravity compensation for the 6.12 kg sprung body. -->
+      <p_gain>20000</p_gain><i_gain>0</i_gain><d_gain>300</d_gain>
+      <cmd_max>300</cmd_max><cmd_min>-300</cmd_min><cmd_offset>-29.95</cmd_offset>
+    </plugin>
+    <link name="right_leg">
+      <pose>0 -0.125 .07 0 0 0</pose>
+      <inertial><pose>0 0 .03 0 0 0</pose><mass>.5</mass><inertia><ixx>.001</ixx><iyy>.003</iyy><izz>.0025</izz></inertia></inertial>
+      <visual name="slider_visual"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></visual>
+      <collision name="slider"><pose>0 0 .05 0 0 0</pose><geometry><box><size>.038 .03 .14</size></box></geometry></collision>
+      <visual name="axle"><pose>0 -0.0275 0 0 0 0</pose><geometry><box><size>.03 .055 .03</size></box></geometry></visual>
+      <!-- Low-friction anti-tip skids approximate pitch stabilization for this navigation MVP. -->
+      <visual name="rail"><pose>0 0 -.043 0 0 0</pose><geometry><box><size>.26 .02 .018</size></box></geometry></visual>
+      <collision name="front_skid">
+        <pose>0.12 0 -.054 0 0 0</pose><geometry><sphere><radius>.015</radius></sphere></geometry>
+        <surface><friction><ode><mu>.01</mu><mu2>.01</mu2></ode></friction></surface>
+      </collision>
+      <collision name="rear_skid">
+        <pose>-0.12 0 -.054 0 0 0</pose><geometry><sphere><radius>.015</radius></sphere></geometry>
+        <surface><friction><ode><mu>.01</mu><mu2>.01</mu2></ode></friction></surface>
+      </collision>
+    </link>
+    <joint name="right_leg_joint" type="prismatic">
+      <parent>chassis</parent><child>right_leg</child>
+      <axis><xyz>0 0 1</xyz><limit><lower>0</lower><upper>.18</upper><effort>300</effort><velocity>.25</velocity></limit></axis>
+    </joint>
+    <link name="right_wheel">
+      <pose>0 -0.18 .07 0 0 0</pose>
+      <inertial><mass>.6</mass><inertia><ixx>.00086</ixx><iyy>.00147</iyy><izz>.00086</izz></inertia></inertial>
+      <collision name="tire">
+        <pose>0 0 0 1.570796327 0 0</pose>
+        <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
+      </collision>
+      <visual name="tire_visual">
+        <pose>0 0 0 1.570796327 0 0</pose>
+        <geometry><cylinder><radius>.07</radius><length>.05</length></cylinder></geometry>
+        <material><diffuse>.06 .07 .08 1</diffuse></material>
+      </visual>
+    </link>
+    <joint name="right_wheel_joint" type="revolute">
+      <parent>right_leg</parent><child>right_wheel</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-1e16</lower><upper>1e16</upper><effort>20</effort><velocity>25</velocity></limit></axis>
+    </joint>
+    <plugin filename="ignition-gazebo-joint-controller-system" name="ignition::gazebo::systems::JointController">
+      <joint_name>right_wheel_joint</joint_name><topic>/wheel_legged/right_wheel_velocity</topic>
+    </plugin>
+    <plugin filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+      <joint_name>right_leg_joint</joint_name><topic>/wheel_legged/right_leg_position</topic>
+      <!-- Per-leg gravity compensation for the 6.12 kg sprung body. -->
+      <p_gain>20000</p_gain><i_gain>0</i_gain><d_gain>300</d_gain>
+      <cmd_max>300</cmd_max><cmd_min>-300</cmd_min><cmd_offset>-29.95</cmd_offset>
+    </plugin>
+    <plugin filename="ignition-gazebo-joint-state-publisher-system" name="ignition::gazebo::systems::JointStatePublisher">
+      <topic>/wheel_legged/joint_state</topic>
+    </plugin>
+  </model>
+</sdf>

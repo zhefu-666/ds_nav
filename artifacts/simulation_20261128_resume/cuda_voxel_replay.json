@@ -1,0 +1,36 @@
+{
+  "cells": 22762,
+  "triangle_references": 8065636,
+  "scans": {
+    "artifacts/simulation_20261128/west_full_reverse/mission/passage.scan.npz": {
+      "mask_mismatches": 0,
+      "per_link_counts_match": true,
+      "cpu_warm_ms": 21.709232,
+      "cuda_ms": 5.7982914999999995
+    },
+    "artifacts/simulation_20261128/west_full_reverse_slow/mission/passage.scan.npz": {
+      "mask_mismatches": 0,
+      "per_link_counts_match": true,
+      "cpu_warm_ms": 21.639373999999997,
+      "cuda_ms": 5.585160999999999
+    },
+    "artifacts/simulation_20261127_resume2/east_full_continuous_amd/mission/passage.scan.npz": {
+      "mask_mismatches": 0,
+      "per_link_counts_match": true,
+      "cpu_warm_ms": 23.068421,
+      "cuda_ms": 5.6487835
+    },
+    "artifacts/simulation_20261128_resume/east_formal_repeat5_native_040/mission/passage.scan.npz": {
+      "mask_mismatches": 0,
+      "per_link_counts_match": true,
+      "cpu_warm_ms": 23.2224555,
+      "cuda_ms": 5.7870825
+    },
+    "artifacts/simulation_20261128_resume/west_formal_repeat5_native_040/mission/passage.scan.npz": {
+      "mask_mismatches": 0,
+      "per_link_counts_match": true,
+      "cpu_warm_ms": 22.120219,
+      "cuda_ms": 5.1394269999999995
+    }
+  }
+}

@@ -1,3 +1,4 @@
+# Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -14,38 +15,44 @@ def create_container(context):
     container_name = LaunchConfiguration("container_name")
     log_level = LaunchConfiguration("log_level")
     pointlio_imu_topic = LaunchConfiguration("pointlio_imu_topic")
+    sensor_source = LaunchConfiguration("sensor_source")
     intra_process_value = ParameterValue(use_intra_process, value_type=bool)
 
-    pointlio_parameters = [pointlio_params_file, {"common.imu_topic": pointlio_imu_topic}]
-    if LaunchConfiguration("mapping_pcd").perform(context) == "true":
-        pointlio_parameters.append({"pcd_save.pcd_save_en": True, "publish.scan_publish_en": True})
+    simulated = sensor_source.perform(context) == "simulated"
+    components = []
+    if not simulated:
+        components.append(ComposableNode(
+            package="livox_ros_driver2",
+            plugin="livox_ros::DriverNode",
+            name="livox_driver_node",
+            parameters=[ParameterFile(driver_params_file, allow_substs=True)],
+            extra_arguments=[{"use_intra_process_comms": intra_process_value}],
+        ))
 
-    container = ComposableNodeContainer(
+    lio_overrides = {"common.imu_topic": pointlio_imu_topic}
+    if simulated:
+        lio_overrides["use_sim_time"] = True
+    if LaunchConfiguration("mapping_pcd").perform(context) == "true":
+        lio_overrides["pcd_save.pcd_save_en"] = True
+        lio_overrides["publish.scan_publish_en"] = True
+
+    components.append(ComposableNode(
+        package="point_lio",
+        plugin="point_lio::LaserMappingNode",
+        name="laserMapping",
+        parameters=[pointlio_params_file, lio_overrides],
+        extra_arguments=[{"use_intra_process_comms": intra_process_value}],
+    ))
+
+    return [ComposableNodeContainer(
         name=container_name,
         namespace="",
         package="rclcpp_components",
         executable="component_container_mt",
         output="screen",
         arguments=["--ros-args", "--log-level", log_level],
-        composable_node_descriptions=[
-            ComposableNode(
-                package="livox_ros_driver2",
-                plugin="livox_ros::DriverNode",
-                name="livox_driver_node",
-                parameters=[ParameterFile(driver_params_file, allow_substs=True)],
-                extra_arguments=[{"use_intra_process_comms": intra_process_value}],
-            ),
-            ComposableNode(
-                package="point_lio",
-                plugin="point_lio::LaserMappingNode",
-                name="laserMapping",
-                parameters=pointlio_parameters,
-                extra_arguments=[{"use_intra_process_comms": intra_process_value}],
-            ),
-        ],
-    )
-
-    return [container]
+        composable_node_descriptions=components,
+    )]
 
 
 def generate_launch_description():
@@ -75,6 +82,12 @@ def generate_launch_description():
                 default_value="livox_pointlio_container",
             ),
             DeclareLaunchArgument("log_level", default_value="info"),
+            DeclareLaunchArgument(
+                "sensor_source",
+                default_value="hardware",
+                choices=["hardware", "simulated"],
+                description="Load the hardware driver or use ROS topics supplied by the simulator.",
+            ),
             DeclareLaunchArgument(
                 "pointlio_imu_topic",
                 default_value="livox/imu_192_168_25_100",

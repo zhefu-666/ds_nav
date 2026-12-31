@@ -1,3 +1,4 @@
+# Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md.
 # Copyright (c) 2018 Intel Corporation
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -40,14 +41,22 @@ def generate_launch_description():
     planner_container_name = LaunchConfiguration('planner_container_name')
     use_respawn = LaunchConfiguration('use_respawn')
     log_level = LaunchConfiguration('log_level')
+    simulation_map_mode = LaunchConfiguration('simulation_map_mode')
+    controller_odom = LaunchConfiguration('controller_odom_topic')
 
-    lifecycle_nodes = ['controller_server',
+    navigation_nodes = ['controller_server',
                        'smoother_server',
                        'planner_server',
                        'behavior_server',
                        'bt_navigator',
                        'waypoint_follower',
                        'velocity_smoother']
+    lifecycle_nodes = PythonExpression([
+        repr(navigation_nodes), " + (['map_server'] if '", simulation_map_mode,
+        "' == 'prior' else [])"])
+    lifecycle_name = PythonExpression([
+        "'lifecycle_manager_navigation' if '", simulation_map_mode,
+        "' == 'disabled' else 'lifecycle_manager_sim_navigation'"])
 
     # Map fully qualified names to relative ones so the node's namespace can be prepended.
     # In case of the transforms (tf), currently, there doesn't seem to be a better alternative
@@ -57,6 +66,8 @@ def generate_launch_description():
     #              https://github.com/ros2/launch_ros/issues/56
     remappings = [('/tf', 'tf'),
                   ('/tf_static', 'tf_static')]
+    controller_remappings = remappings + [('cmd_vel', 'cmd_vel_nav'),
+                                          ('/aft_mapped_to_init', controller_odom)]
 
     # Create our own temporary YAML files that include substitutions
     param_substitutions = {
@@ -125,7 +136,7 @@ def generate_launch_description():
                 respawn_delay=2.0,
                 parameters=[configured_params],
                 arguments=['--ros-args', '--log-level', log_level],
-                remappings=remappings + [('cmd_vel', 'cmd_vel_nav')]),
+                remappings=controller_remappings),
             Node(
                 package='nav2_smoother',
                 executable='smoother_server',
@@ -180,7 +191,7 @@ def generate_launch_description():
             Node(
                 package='nav2_lifecycle_manager',
                 executable='lifecycle_manager',
-                name='lifecycle_manager_navigation',
+                name=lifecycle_name,
                 output='screen',
                 arguments=['--ros-args', '--log-level', log_level],
                 parameters=[{'use_sim_time': use_sim_time},
@@ -198,7 +209,7 @@ def generate_launch_description():
                 plugin='nav2_controller::ControllerServer',
                 name='controller_server',
                 parameters=[configured_params],
-                remappings=remappings + [('cmd_vel', 'cmd_vel_nav')]),
+                remappings=controller_remappings),
             ComposableNode(
                 package='nav2_smoother',
                 plugin='nav2_smoother::SmootherServer',
@@ -233,7 +244,7 @@ def generate_launch_description():
             ComposableNode(
                 package='nav2_lifecycle_manager',
                 plugin='nav2_lifecycle_manager::LifecycleManager',
-                name='lifecycle_manager_navigation',
+                name=lifecycle_name,
                 parameters=[{'use_sim_time': use_sim_time,
                              'autostart': autostart,
                              'node_names': lifecycle_nodes}]),
@@ -269,6 +280,12 @@ def generate_launch_description():
     ld.add_action(declare_planner_container_name_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(DeclareLaunchArgument('simulation_map_mode', default_value='disabled',
+                                       choices=['disabled', 'prior', 'mapping']))
+    ld.add_action(DeclareLaunchArgument('controller_odom_topic', default_value='/aft_mapped_to_init'))
+    ld.add_action(Node(package='nav2_map_server', executable='map_server', name='map_server',
+                       parameters=[configured_params], output='screen',
+                       condition=IfCondition(PythonExpression(["'", simulation_map_mode, "' == 'prior'"]))))
     # Add the actions to launch all of the navigation nodes
     ld.add_action(load_nodes)
     ld.add_action(load_planner_into_pointlio_container)

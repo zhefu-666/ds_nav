@@ -1,0 +1,20 @@
+schema_version: 1
+name: wheel_legged_v1
+holonomic: false
+max_vx: 1.2
+max_vy: 0.0
+max_omega: 2.0
+max_ax: 1.2
+max_jerk_m_s3: 1.5
+wheel_radius_m: 0.07
+wheel_track_m: 0.36
+# Floor to top of the LiDAR. Leg joint q is compression from standing.
+stand_height_m: 0.38
+crouch_height_m: 0.20
+crouch_speed_scale: 0.45
+height_rate_m_s: 0.25
+pre_crouch_distance_m: 0.50
+footprint: [[-0.16, -0.21], [0.16, -0.21], [0.16, 0.21], [-0.16, 0.21]]
+envelope:
+  radius_m: 0.28
+  height_m: 0.38
