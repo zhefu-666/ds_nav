@@ -5,7 +5,9 @@ gicp_relocalization_node:
     # target_pcd_file: '/srv/liu/pcd_preview_1216/nav3/scans_3.pcd'
     # target_pcd_file: '/srv/liu/ds_nav_maps/nav_20261223/scans.pcd'
     # target_pcd_file: '/srv/liu/ds_nav_maps/nav_20261223_0111/scans.pcd'
-    target_pcd_file: '/home/rmconstruction/ds_nav_maps/nav_20261226_1628/scans.pcd'
+    # target_pcd_file: '/home/rmconstruction/ds_nav_maps/nav_20261226_1628/scans.pcd'
+    target_pcd_file: '/home/rmconstruction/ds_nav_maps/nav_20261230_1605/scans.pcd'
+    # target_pcd_file: '/home/rmconstruction/ds_nav_maps/nav_20261230_2352/scans.pcd'
     # target_pcd_file: "$(find-pkg-share icp_relocalization)/pcd/cloudlab_processed_red.pcd"
     # target_pcd_file: "src/perception/Point-LIO/PCD/scans_1.pcd"
     map_frame: "map"
@@ -20,8 +22,8 @@ gicp_relocalization_node:
       score_threshold: -1.0
       # Primary quality gates, shared by sparse /cloud_registered and dense full clouds.
       normalized_score_threshold: 0.2  # raw score / GICP inliers
-      min_inlier_ratio: 0.5            # GICP inliers / downsampled source points
-      min_overlap_ratio: 0.5           # source points within max correspondence distance
+      min_inlier_ratio: 0.75           # prev: 0.5
+      min_overlap_ratio: 0.75          # prev: 0.5
       # Coarse 0.5 m alignment is followed by a stricter 0.2 m refinement.
       fine_alignment:
         enable: true
@@ -47,7 +49,7 @@ gicp_relocalization_node:
     # Static power-on relocation must remain near the supplied initial pose.
     initial_pose_guard:
       enable: true
-      max_translation_correction: 8.0  # meter, XY only
+      max_translation_correction: 3.0  # prev: 8.0, meter, XY only
       max_yaw_correction: 0.2         # rad
 
     # Switchable CSV output for real-vehicle threshold verification.

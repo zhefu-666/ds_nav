@@ -25,7 +25,7 @@ QINGYU_GIMBAL_CMD_LIFT_DOWN = 3
 def arguments():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--workspace", type=Path, default=Path(__file__).resolve().parents[1])
-    p.add_argument("--nav-map", default="/home/rmconstruction/ds_nav_maps/nav_20261226_1628/map.yaml")
+    p.add_argument("--nav-map", default="/home/rmconstruction/ds_nav_maps/nav_20261230_1605/map.yaml")
     p.add_argument("--gicp-config", default="")
     p.add_argument("--nav-params", default="")
     p.add_argument("--filter-config", default="")

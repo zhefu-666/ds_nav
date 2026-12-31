@@ -70,10 +70,14 @@ trap 'exit 130' INT TERM HUP
 
 # Bash background jobs inherit ignored SIGINT. Restore it before starting ROS.
 setsid env --default-signal=INT ros2 launch foxglove_bridge foxglove_bridge_launch.xml \
-  "port:=${FOXGLOVE_PORT:-8765}" </dev/null >>/tmp/ds_nav_foxglove.log 2>&1 &
+  "port:=${FOXGLOVE_PORT:-8765}" \
+  send_buffer_limit:=2000000 \
+  message_backlog_size:=64 \
+  max_qos_depth:=2 \
+  </dev/null >>/tmp/ds_nav_foxglove.log 2>&1 &
 bridge_pid=$!
 setsid env --default-signal=INT python3 -B ./scripts/foxglove_console_node.py \
-  --workspace "$PWD" --nav-map "${NAV_MAP:-/home/rmconstruction/ds_nav_maps/nav_20261226_1628/map.yaml}" \
+  --workspace "$PWD" --nav-map "${NAV_MAP:-/home/rmconstruction/ds_nav_maps/nav_20261230_1605/map.yaml}" \
   --gicp-config "${GICP_CONFIG:-$PWD/src/perception/icp_relocalization/config/gicp_nav3_startup.yaml}" \
   --nav-params "${NAV_PARAMS:-}" --filter-config "${FILTER_CONFIG:-}" \
   --initial-speed "${NAV_ECAT_MAX_SPEED_MPS:-1.0}" --auto-start "${AUTO_START:-none}" \

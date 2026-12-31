@@ -78,20 +78,10 @@
         }
       },
       "topics": {
-        "/map": {
-          "visible": false,
-          "colorMode": "map",
-          "alpha": 1
-        },
         "/map_display": {
           "visible": true,
           "colorMode": "map",
           "alpha": 1
-        },
-        "/global_costmap/costmap": {
-          "visible": false,
-          "colorMode": "costmap",
-          "alpha": 0.46
         },
         "/cloud_registered": {
           "visible": true,
@@ -114,36 +104,6 @@
           "color": "#35ff57",
           "lineWidth": 0.07
         },
-        "/astar_path_vis": {
-          "visible": true,
-          "type": "line",
-          "gradient": [
-            "#ff6d00",
-            "#ff6d00"
-          ],
-          "color": "#ff6d00",
-          "lineWidth": 0.07
-        },
-        "/plan": {
-          "visible": true,
-          "type": "line",
-          "gradient": [
-            "#00eaff",
-            "#00eaff"
-          ],
-          "color": "#00eaff",
-          "lineWidth": 0.07
-        },
-        "/mpc_predict_path": {
-          "visible": true,
-          "type": "line",
-          "gradient": [
-            "#ff36da",
-            "#ff36da"
-          ],
-          "color": "#ff36da",
-          "lineWidth": 0.07
-        },
         "/goal_pose": {
           "visible": true,
           "type": "arrow",
@@ -154,181 +114,36 @@
           "color": "#2266ff",
           "lineWidth": 0.06
         },
-        "/cloud_registered_full": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "intensity",
-          "minValue": 0,
-          "maxValue": 180
-        },
         "/local_costmap/costmap": {
           "visible": false,
           "colorMode": "costmap",
-          "alpha": 0.46
+          "alpha": 0.6
         },
-        "/minco_control_points_vis": {
-          "visible": true
+        "/global_costmap/costmap": {
+          "visible": false,
+          "colorMode": "costmap",
+          "alpha": 0.45
         },
-        "/path": {
+        "/tunnel/low_clearance_map": {
+          "visible": false,
+          "colorMode": "costmap",
+          "alpha": 0.65
+        },
+        "/mpc_predict_path": {
           "visible": false,
           "type": "line",
+          "lineWidth": 0.04,
           "gradient": [
-            "#ffffff",
-            "#ffffff"
-          ],
-          "color": "#ffffff",
-          "lineWidth": 0.07
-        },
-        "/mpc_real_path": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ed99ff",
-            "#ed99ff"
-          ],
-          "color": "#ed99ff",
-          "lineWidth": 0.07
-        },
-        "/recover_path": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ff7744",
-            "#ff7744"
-          ],
-          "color": "#ff7744",
-          "lineWidth": 0.07
-        },
-        "/recover_goal": {
-          "visible": false
-        },
-        "/rog_map/occupied": {
-          "visible": true,
-          "pointSize": 5,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z",
-          "minValue": -0.2,
-          "maxValue": 1.8
-        },
-        "/rog_map/inflated_occupied": {
-          "visible": false,
-          "pointSize": 5,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z",
-          "minValue": -0.2,
-          "maxValue": 1.8
-        },
-        "/gicp_relocalization_node/debug/target_cropped": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/gicp_relocalization_node/debug/source_aligned": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/scan": {
-          "visible": false
+            "#00e5ff",
+            "#00b0ff"
+          ]
         },
         "/cloud_registered_filtered": {
           "visible": false,
-          "pointSize": 4,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/rog_map/field": {
-          "visible": true,
-          "pointSize": 4,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "turbo",
-          "colorField": "intensity",
-          "explicitAlpha": 0.6
-        },
-        "/rog_map/layer_height_delta": {
-          "visible": false,
-          "pointSize": 4,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "intensity"
-        },
-        "/gicp_relocalization_node/debug/target_raw": {
-          "visible": false,
           "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/gicp_relocalization_node/debug/source_raw": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/gicp_relocalization_node/debug/source_cropped": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/rog_map/layer_value": {
-          "visible": false,
-          "colorMode": "map",
-          "alpha": 0.46
-        },
-        "/rog_map/layer_type": {
-          "visible": false,
-          "colorMode": "map",
-          "alpha": 0.46
-        },
-        "/cloud_registered_crop_filter/markers": {
-          "visible": true
-        },
-        "/backup_path_vis": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ff7744",
-            "#ff7744"
-          ],
-          "color": "#ff7744",
-          "lineWidth": 0.07
-        },
-        "/sentry/area_markers": {
-          "visible": false
+          "colorMode": "flat",
+          "flatColor": "#ff9100",
+          "decayTime": 0
         }
       }
     },
@@ -698,31 +513,10 @@
         }
       },
       "topics": {
-        "/map": {
-          "visible": false,
-          "colorMode": "map",
-          "alpha": 0.45
-        },
         "/map_display": {
           "visible": true,
           "colorMode": "map",
           "alpha": 0.45
-        },
-        "/global_costmap/costmap": {
-          "visible": false,
-          "colorMode": "costmap",
-          "alpha": 0.46
-        },
-        "/cloud_registered": {
-          "visible": false,
-          "pointSize": 4,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z",
-          "minValue": -0.3,
-          "maxValue": 2.0
         },
         "/opt_path_vis": {
           "visible": false,
@@ -734,43 +528,13 @@
           "color": "#35ff57",
           "lineWidth": 0.07
         },
-        "/astar_path_vis": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ff6d00",
-            "#ff6d00"
-          ],
-          "color": "#ff6d00",
-          "lineWidth": 0.07
-        },
-        "/plan": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#00eaff",
-            "#00eaff"
-          ],
-          "color": "#00eaff",
-          "lineWidth": 0.07
-        },
-        "/mpc_predict_path": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ff36da",
-            "#ff36da"
-          ],
-          "color": "#ff36da",
-          "lineWidth": 0.07
-        },
         "/goal_pose": {
           "visible": false,
           "type": "arrow",
           "color": "#ff3030"
         },
         "/local_costmap/published_footprint": {
-          "visible": false,
+          "visible": true,
           "color": "#2266ff",
           "lineWidth": 0.06
         },
@@ -784,171 +548,6 @@
           "colorField": "intensity",
           "minValue": 0,
           "maxValue": 180
-        },
-        "/local_costmap/costmap": {
-          "visible": false,
-          "colorMode": "costmap",
-          "alpha": 0.46
-        },
-        "/minco_control_points_vis": {
-          "visible": false
-        },
-        "/path": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ffffff",
-            "#ffffff"
-          ],
-          "color": "#ffffff",
-          "lineWidth": 0.07
-        },
-        "/mpc_real_path": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ed99ff",
-            "#ed99ff"
-          ],
-          "color": "#ed99ff",
-          "lineWidth": 0.07
-        },
-        "/recover_path": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ff7744",
-            "#ff7744"
-          ],
-          "color": "#ff7744",
-          "lineWidth": 0.07
-        },
-        "/recover_goal": {
-          "visible": false
-        },
-        "/rog_map/occupied": {
-          "visible": true,
-          "pointSize": 5,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z",
-          "minValue": -0.2,
-          "maxValue": 1.8
-        },
-        "/rog_map/inflated_occupied": {
-          "visible": false,
-          "pointSize": 5,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z",
-          "minValue": -0.2,
-          "maxValue": 1.8
-        },
-        "/gicp_relocalization_node/debug/target_cropped": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/gicp_relocalization_node/debug/source_aligned": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/scan": {
-          "visible": false
-        },
-        "/cloud_registered_filtered": {
-          "visible": false,
-          "pointSize": 4,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/rog_map/field": {
-          "visible": false,
-          "pointSize": 4,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "turbo",
-          "colorField": "intensity",
-          "explicitAlpha": 0.6
-        },
-        "/rog_map/layer_height_delta": {
-          "visible": false,
-          "pointSize": 4,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "intensity"
-        },
-        "/gicp_relocalization_node/debug/target_raw": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/gicp_relocalization_node/debug/source_raw": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/gicp_relocalization_node/debug/source_cropped": {
-          "visible": false,
-          "pointSize": 3,
-          "pointShape": "square",
-          "decayTime": 0,
-          "colorMode": "colormap",
-          "colorMap": "rainbow",
-          "colorField": "z"
-        },
-        "/rog_map/layer_value": {
-          "visible": false,
-          "colorMode": "map",
-          "alpha": 0.46
-        },
-        "/rog_map/layer_type": {
-          "visible": false,
-          "colorMode": "map",
-          "alpha": 0.46
-        },
-        "/cloud_registered_crop_filter/markers": {
-          "visible": false
-        },
-        "/backup_path_vis": {
-          "visible": false,
-          "type": "line",
-          "gradient": [
-            "#ff7744",
-            "#ff7744"
-          ],
-          "color": "#ff7744",
-          "lineWidth": 0.07
-        },
-        "/sentry/area_markers": {
-          "visible": false
         }
       }
     },

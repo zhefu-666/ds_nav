@@ -375,8 +375,10 @@ public:
         [this](Behavior::ConstSharedPtr message) {
           if (message->desire_lifter_pos == Behavior::LIFTER_TOP) {
             desired_lifter_cmd_ = kQingyuGimbalCmdLiftUp;
+            tunnel_hold_active_ = false;
           } else if (message->desire_lifter_pos == Behavior::LIFTER_BOTTOM) {
             desired_lifter_cmd_ = kQingyuGimbalCmdLiftDown;
+            tunnel_hold_active_ = message->tunnel_prepare_active && !message->tunnel_ready;
           }
         });
     }
@@ -396,7 +398,7 @@ public:
       float out_y = 0.0F;
       sent_wx_ = 0.0;
       sent_wy_ = 0.0;
-      if (cmd_active && odom_active) {
+      if (cmd_active && odom_active && !tunnel_hold_active_) {
         double eff_wx = wx_;
         double eff_wy = wy_;
         if (!heading_locked_ && probe_speed_ > 0.0) {
@@ -600,6 +602,7 @@ private:
   const bool enable_lifter_control_;
   const double lifter_down_up_pitch_deg_;
   bool heading_locked_;
+  bool tunnel_hold_active_ = false;
   float last_out_x_ = 0.0F;
   float last_out_y_ = 0.0F;
   std::optional<std::uint8_t> desired_lifter_cmd_;
