@@ -4,17 +4,19 @@
 
 ## 直接上游 / Direct upstream
 
-DS-Nav is a downstream adaptation of **BIT RoboMaster Sentry Navigation**, credited to the Beijing Institute of Technology RoboMaster team. The source baseline is [Walker152/navi_minco_bit](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72). This page records provenance and known review items. It does not relicense any component.
+DS_Nav is a downstream adaptation of **BIT RoboMaster Sentry Navigation**, credited to the Beijing Institute of Technology RoboMaster team. The source baseline is [Walker152/navi_minco_bit](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72). This page records provenance and known review items. It does not relicense any component.
 
-- 原工程署名为北京理工大学追梦战队导航组，原文联系人为喻衡。参见[上游 README](https://github.com/Walker152/navi_minco_bit/blob/8288b7520ecb635bb27f16b0d49e3cf304f37a72/README.md)和[贡献历史](https://github.com/Walker152/navi_minco_bit/commits/8288b7520ecb635bb27f16b0d49e3cf304f37a72/)。原团队名称用于说明来源，不表示其维护或认可 DS-Nav。
-- 已核对共同提交 `8288b7520ecb635bb27f16b0d49e3cf304f37a72`，上游当时的 `master` 与本仓库历史中的该提交完全相同。根目录 [LICENSE](LICENSE) 与该快照相同。该快照根目录未发现独立 NOTICE。
-- [从基线到本次文档整理前的差异](https://github.com/zhefu-666/ds_nav/compare/8288b7520ecb635bb27f16b0d49e3cf304f37a72...8e603abf529e875bb10b90fba5c3e56eef71f0ea)包含新增代码、文档、资源与历史文件调整。它只说明文件变化，不是原创性或著作权证明。
+- 原工程署名为北京理工大学追梦战队导航组，原文联系人为喻衡。参见[上游 README](https://github.com/Walker152/navi_minco_bit/blob/8288b7520ecb635bb27f16b0d49e3cf304f37a72/README.md)和[贡献历史](https://github.com/Walker152/navi_minco_bit/commits/8288b7520ecb635bb27f16b0d49e3cf304f37a72/)。原团队名称用于说明来源，不表示其维护或认可 DS_Nav。
+- 迁移前已核对共同提交 `8288b7520ecb635bb27f16b0d49e3cf304f37a72`，上游当时的 `master` 与本仓库历史中的该提交完全相同。根目录 [LICENSE](LICENSE) 与该快照相同。该快照根目录未发现独立 NOTICE。
+- [从基线到本次文档整理前的差异](https://github.com/zhefu-666/DS_Nav/compare/f3bd66f7e0afef9231b8fb6a69ebd1bf4f88e73c...9ee769e761a64404a62830a052da3ae78fad94f2)包含新增代码、文档、资源与历史文件调整。它只说明文件变化，不是原创性或著作权证明。
 - 原 README 中对哈尔滨工业大学（威海）[刘谨博](https://github.com/LiuJinbo1027)及中国科学技术大学[《2025 赛季哨兵技术报告》](https://bbs.robomaster.com/article/803727?source=1)的致谢和架构参考，保留在[导航手册](docs/legacy/README.md)中。
 - [仿真子模块](.gitmodules)另指向 [Walker152/nav-simulation](https://github.com/Walker152/nav-simulation/tree/be40e3dbf0c493db17e5d6f019697c2399546fa0)。发布包含该模块的镜像前请独立检查其条款。
 
+2027-01-01，DS_Nav 将上游 1499 条提交归入导入快照 `f3bd66f7e0afef9231b8fb6a69ebd1bf4f88e73c`，保留上游文件、许可证及署名。导入者仅负责快照导入。战队后续提交保留原作者、时间及合并关系，提交 ID 已变化。旧克隆请先备份本地修改，再重新克隆，避免合并旧历史。
+
 ## 学术引用 / Research citations
 
-Choose references according to what you actually ran. A DS-Nav citation alone does not credit the original methods. Report the revision, hardware or simulator, seeds, configuration and measurement protocol. Do not present the upstream team's measurements as independent reproductions.
+Choose references according to what you actually ran. A DS_Nav citation alone does not credit the original methods. Report the revision, hardware or simulator, seeds, configuration and measurement protocol. Do not present the upstream team's measurements as independent reproductions.
 
 | 使用内容 | 可核对的第一手资料 |
 | --- | --- |
@@ -27,7 +29,7 @@ Choose references according to what you actually ran. A DS-Nav citation alone do
 
 **报告写法示例**（请替换方括号，只保留实际使用的部分）
 
-> 实验基于北京理工大学追梦战队导航组的 BIT RoboMaster Sentry Navigation（Walker152/navi_minco_bit，8288b752），采用 DS-Nav 衍生版本 [完整提交号] 的 [具体模块]。在 [环境与参数] 下运行 [命令与种子]，测得 [结果]。本文工作为 [具体修改、对照和测量]。算法原理及上游实现另列参考文献。
+> 实验基于北京理工大学追梦战队导航组的 BIT RoboMaster Sentry Navigation（Walker152/navi_minco_bit，8288b752），采用 DS_Nav 衍生版本 [完整提交号] 的 [具体模块]。在 [环境与参数] 下运行 [命令与种子]，测得 [结果]。本文工作为 [具体修改、对照和测量]。算法原理及上游实现另列参考文献。
 
 软件引用见 [CITATION.cff](CITATION.cff)。报告中请补上实际提交链接，并区分原作者、移植者与本次实验人员。
 

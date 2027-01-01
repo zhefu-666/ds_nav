@@ -1,15 +1,15 @@
-<!-- Modified by DS-Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md. -->
-# DS-Nav
+<!-- Modified by DS_Nav contributors from Walker152/navi_minco_bit @ 8288b752. See UPSTREAM.md. -->
+# DS_Nav
 
 **面向 RoboMaster 哨兵的 ROS 2 导航、比赛仿真与策略实验**
 
 [English](README.en.md) · [旧版 README 与技术手册](docs/legacy/README.md) · [变更记录](CHANGELOG.md) · [上游与引用](UPSTREAM.md) · [参与贡献](CONTRIBUTING.md)
 
-DS-Nav 从北京理工大学追梦战队导航组的 [BIT RoboMaster Sentry Navigation](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72) 衍生而来。在原有导航工程的基础上，本仓库扩展了仿真接入、独立导航执行器、轮腿配置、3v3 规则环境和策略训练工具。这里的代码、说明和实验结果由衍生仓库维护，不代表上游团队发布或认可本版本。
+DS_Nav 从北京理工大学追梦战队导航组的 [BIT RoboMaster Sentry Navigation](https://github.com/Walker152/navi_minco_bit/tree/8288b7520ecb635bb27f16b0d49e3cf304f37a72) 衍生而来。在原有导航工程的基础上，本仓库扩展了仿真接入、独立导航执行器、轮腿配置、3v3 规则环境和策略训练工具。这里的代码、说明和实验结果由衍生仓库维护，不代表上游团队发布或认可本版本。
 
 如果你想看一次比赛如何被记录和回放，可直接运行下方的 CPU 示例。如果你要研究点云如何转换成底盘指令，请从[导航技术手册](docs/legacy/README.md)开始。两条路径的验证范围不同。
 
-![DS-Nav 固定种子 3v3 规则仿真回放初始画面，红蓝双方各三个角色](media/rmul-replay.png)
+![DS_Nav 固定种子 3v3 规则仿真回放初始画面，红蓝双方各三个角色](media/rmul-replay.png)
 
 *图为本仓库回放程序的初始帧。来自下方 1 秒示例，种子 27。屏幕上的比赛时钟是规则设定，不是本次测试的运行时长。*
 
@@ -29,7 +29,7 @@ DS-Nav 从北京理工大学追梦战队导航组的 [BIT RoboMaster Sentry Navi
 首次了解本项目，可以先运行一秒钟的 3v3 规则仿真，再打开本地回放。此路径不需要 ROS、Gazebo、GPU 或机器人。在 Linux 上使用 Python 3.10 和独立虚拟环境。已有仓库时，可在 `main` 根目录跳过前两行。
 
 ```bash
-git clone --branch main --single-branch https://github.com/zhefu-666/ds_nav.git
+git clone --branch main --single-branch https://github.com/zhefu-666/DS_Nav.git ds_nav
 cd ds_nav
 python3 -m venv /tmp/ds-nav-venv
 source /tmp/ds-nav-venv/bin/activate
@@ -49,6 +49,6 @@ python -B scripts/sim_rmul_3v3.py --duration 1 --seed 27 --output /tmp/ds-nav-de
 
 ## 许可、科研引用与反馈
 
-根目录保留上游 [Apache License 2.0](LICENSE)。嵌入代码、子模块、论文和数据可能适用不同条款。[来源与许可清单](UPSTREAM.md)列出了已识别的依赖、待核实项及引用示例。使用上游方法时请直接引用相应原始论文和软件，使用本仓库扩展时另记 DS-Nav 版本。
+根目录保留上游 [Apache License 2.0](LICENSE)。嵌入代码、子模块、论文和数据可能适用不同条款。[来源与许可清单](UPSTREAM.md)列出了已识别的依赖、待核实项及引用示例。使用上游方法时请直接引用相应原始论文和软件，使用本仓库扩展时另记 DS_Nav 版本。
 
-[提交复现问题](https://github.com/zhefu-666/ds_nav/issues) · [贡献要求](CONTRIBUTING.md) · [软件引用元数据](CITATION.cff)
+[提交复现问题](https://github.com/zhefu-666/DS_Nav/issues) · [贡献要求](CONTRIBUTING.md) · [软件引用元数据](CITATION.cff)
